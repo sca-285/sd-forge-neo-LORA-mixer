@@ -126,7 +126,18 @@ def _family_of_checkpoint(path):
 
 def _pending_checkpoint():
     """Forge / Neo load the chosen checkpoint only at the next generation; until
-    then the old model stays in memory. The chosen file while that is so, else None."""
+    then the old model stays in memory. The chosen file while that is so, else None.
+    reForge does the same in its "Load on Generation" mode."""
+    try:
+        from modules import sd_models
+        if hasattr(sd_models, "is_deferred_load_mode") and hasattr(sd_models, "selected_checkpoint_is_loaded"):
+            if not sd_models.is_deferred_load_mode() or sd_models.selected_checkpoint_is_loaded():
+                return None
+            from modules import shared
+            info = sd_models.get_closet_checkpoint_match(getattr(shared.opts, "sd_model_checkpoint", None))
+            return getattr(info, "filename", None)
+    except Exception:
+        return None
     try:
         from modules import sd_models
         md = sd_models.model_data

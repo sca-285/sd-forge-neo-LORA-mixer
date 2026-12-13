@@ -978,8 +978,11 @@
         return $(`#lora_mixer_float_${tab} input[type=checkbox]`);
     }
 
+    // The accordion's own checkbox, which the WebUI's inputAccordion.js adds to
+    // its label; until then the hidden Gradio checkbox it mirrors. Never any
+    // checkbox inside the accordion: that is the "Floating window" one.
     function enabledToggle(tab) {
-        return $(`#lora_mixer_${tab}-visible-checkbox`) || $(`#lora_mixer_${tab} input[type=checkbox]`);
+        return $(`#lora_mixer_${tab}-visible-checkbox`) || $(`#lora_mixer_${tab}-checkbox input[type=checkbox]`);
     }
 
     function currentTab() {
@@ -1086,23 +1089,42 @@
 
     // "Send to img2img / inpaint" copies the prompt box, which never holds the
     // mixer's LoRAs: copy the list along with it, and switch the mixer on there.
+    // On Gradio 6 the img2img tab, and the mixer inside its closed accordion,
+    // may not exist yet: switching the mixer on there opens the accordion, and
+    // the list is filled in once its widget has been built.
     function sendTo(from, to) {
         const a = stacks[from];
-        const b = stacks[to];
-        if (from === to || !a || !b || !a.enabled()) return;
+        if (from === to || !a || !a.enabled()) return;
         const rows = a.items.filter((i) => !i.out).map((i) => ({ ...i, lbw: i.lbw ? i.lbw.slice() : null }));
         if (!rows.length) return;
-        const box = b.promptBox();
-        const before = box ? box.value : "";
+        const split = a.split;
+        const first = stacks[to] && stacks[to].promptBox();
+        const before = first ? first.value : null;
         const started = Date.now();
+        let opened = false;
         const apply = () => {
+            const waited = Date.now() - started;
+            if (waited > 8000) return;
+            const real = enabledToggle(to);
+            const b = stacks[to];
+            if (!b) {
+                // Not built yet: open the accordion, which mounts its contents
+                // and switches the mixer on, then wait for setup() to build it.
+                const wrap = $(`#lora_mixer_${to} .label-wrap`);
+                if (wrap && !wrap.classList.contains("open") && !opened) {
+                    opened = true;
+                    wrap.click();
+                }
+                setup();
+                return setTimeout(apply, 150);
+            }
+            const box = b.promptBox();
             // Let the WebUI fill in the new prompt first (or give up waiting: same prompt).
-            if (box && box.value === before && Date.now() - started < 1500) return setTimeout(apply, 100);
+            if (box && before !== null && box.value === before && waited < 1500) return setTimeout(apply, 100);
             if (b.busy) return setTimeout(apply, 100);
-            b.split = a.split;
+            b.split = split;
             b.items = rows;
             b.change();
-            const real = enabledToggle(to);
             if (real && !real.checked) real.click();     // its change handler takes any tags from the prompt
         };
         setTimeout(apply, 100);
@@ -1110,37 +1132,53 @@
 
     // --------------------------------------------------------------- boot
 
+    // Run fn on an element once; Gradio 6 may replace the element, and the new
+    // one is bound again.
+    function bindOnce(node, key, fn) {
+        if (!node || node[key]) return;
+        node[key] = true;
+        fn(node);
+    }
+
+    // Builds the widget for every tab whose mount point exists, and binds the
+    // WebUI controls it listens to. Safe to call again and again: Gradio 6 mounts
+    // the img2img tab and a closed accordion's contents only when first opened,
+    // and may rebuild them, so this runs at load, when elements mount and on
+    // every tick (Gradio 3.41 / 4.40 have everything at load).
     function setup() {
         for (const tab of TABS) {
-            if (stacks[tab]) continue;
             const mount = $(`#lora_mixer_mount_${tab} .lora-mixer-mount`);
-            if (!mount || !$(`#lora_mixer_state_${tab} textarea`)) continue;
-            const stack = new Stack(tab);
-            mount.append(stack.root);
-            stack.readState();
-            stack.render();
-            stack.float = new FloatWindow(stack);
-            stacks[tab] = stack;
+            let stack = stacks[tab];
+            if (!stack) {
+                if (!mount || !$(`#lora_mixer_state_${tab} textarea`)) continue;
+                stack = new Stack(tab);
+                mount.append(stack.root);
+                stack.readState();
+                stack.render();
+                stack.float = new FloatWindow(stack);
+                stacks[tab] = stack;
+            } else if (mount && !stack.root.isConnected) {
+                stack.float.sync();      // the mount point was rebuilt: move the widget into it
+            }
             // Turning the mixer off hands its LoRAs to the prompt; turning it on takes them back.
-            const real = enabledToggle(tab);
-            if (real) real.addEventListener("change", () => stack.convert(real.checked ? "in" : "out"));
-            const box = stack.promptBox();
-            if (box) box.addEventListener("blur", () => setTimeout(() => stack.absorbFromPrompt(), 50));
-            const ft = floatToggle(tab);
-            if (ft) ft.addEventListener("change", () => stack.float.sync());
+            bindOnce($(`#lora_mixer_${tab}-visible-checkbox`), "_loraMixerToggle", (real) =>
+                real.addEventListener("change", () => stack.convert(real.checked ? "in" : "out")));
+            bindOnce(stack.promptBox(), "_loraMixerBlur", (box) =>
+                box.addEventListener("blur", () => setTimeout(() => stack.absorbFromPrompt(), 50)));
+            bindOnce(floatToggle(tab), "_loraMixerFloat", (ft) =>
+                ft.addEventListener("change", () => stack.float.sync()));
         }
         for (const from of TABS) {
+            if (!stacks[from]) continue;
             for (const kind of ["img2img", "inpaint"]) {
-                const btn = $(`#${from}_send_to_${kind}`);
-                if (btn && !btn._loraMixer) {
-                    btn._loraMixer = true;
-                    btn.addEventListener("click", () => sendTo(from, "img2img"), true);
-                }
+                bindOnce($(`#${from}_send_to_${kind}`), "_loraMixer", (btn) =>
+                    btn.addEventListener("click", () => sendTo(from, "img2img"), true));
             }
         }
     }
 
     function tick() {
+        setup();
         for (const tab of Object.keys(stacks)) {
             const s = stacks[tab];
             s.readState();          // UI defaults, other scripts
@@ -1148,6 +1186,13 @@
             s.absorbFromPrompt();
         }
     }
+
+    // Gradio 6 (reForge): react as soon as a lazily mounted tab or accordion
+    // brings a mount point in, instead of waiting for the next tick.
+    if (typeof onElementMounted === "function") {
+        onElementMounted(".lora-mixer-mount", () => setTimeout(setup, 0));
+    }
+    if (typeof onUiTabChange === "function") onUiTabChange(() => setTimeout(setup, 0));
 
     onUiLoaded(() => {
         setup();

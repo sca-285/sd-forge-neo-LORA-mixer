@@ -133,10 +133,27 @@ def _lora_page():
 
 
 def _root_dirs():
+    """The LoRA folders. reForge's --lora-dir takes several paths (a list), and
+    reForge lists its folders in model_dirs.lora_dirs()."""
     from modules import shared
-    dirs = [getattr(shared.cmd_opts, "lora_dir", None)]
-    dirs += list(getattr(shared.cmd_opts, "lora_dirs", None) or [])
-    return [os.path.abspath(d) for d in dirs if d]
+    dirs = []
+    for value in (getattr(shared.cmd_opts, "lora_dir", None), getattr(shared.cmd_opts, "lora_dirs", None)):
+        if isinstance(value, (list, tuple)):
+            dirs += list(value)
+        elif value:
+            dirs.append(value)
+    try:
+        from modules import model_dirs
+        dirs += list(model_dirs.lora_dirs())
+    except Exception:
+        pass
+    out = []
+    for d in dirs:
+        if isinstance(d, str) and d:
+            d = os.path.abspath(d)
+            if d not in out:
+                out.append(d)
+    return out
 
 
 def _folder(path, roots):

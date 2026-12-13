@@ -19,6 +19,10 @@ Generating never edits your prompt box.
 
 WebUI → Extensions → Install from URL → this repo → Apply and restart.
 
+Works on Gradio 3.41 (Forge, older reForge), 4.40 (Neo) and 6 (current reForge).
+On Gradio 6 the img2img tab and a closed accordion are built only when first
+opened, so the mixer's list appears the first time you open its accordion.
+
 ```bash
 git clone https://github.com/sca-285/sd-forge-neo-LORA-mixer.git
 ```
