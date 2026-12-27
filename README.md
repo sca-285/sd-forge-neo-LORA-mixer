@@ -152,6 +152,34 @@ In the prompt an SD 1.x / SDXL block-weighted LoRA is written as
 the WebUI's own LoRA loader, so this also works when typed by hand, and a
 preset name works there too (`lbw=No text encoder`).
 
+## Merge & export
+
+The merge button in the list's toolbar saves the LoRAs that are on as **one
+LoRA file**, with the list's weights baked in: each LoRA's weight, its TE / UNet
+weights and its block weights. Use the new file at weight 1 with no block
+weights. With one LoRA on it resizes that LoRA (remake dimension).
+
+| Method | What it does |
+|---|---|
+| **Exact** | Stacks the LoRAs' ranks per layer. The file gives the same result as the list (the panel reports the difference, normally below 0.001%). Its rank is the sum of the ranks, e.g. 64 + 64 = 128. |
+| **SVD** | Exact stack, then reduced to a **rank**, or per layer to the share of its strength to **keep** (energy %). The SVD runs on the low-rank factors, so the LoRAs are never cross-mixed (summing up and down matrices separately, as some tools do with equal ranks, mixes them). |
+| **TIES** | Per layer, each LoRA keeps its strongest changes (**density**), one sign wins per weight, and only what agrees is summed, then refactored to a LoRA by SVD. For LoRAs that fight each other. |
+| **DARE** | Each LoRA drops changes at random (density) and is rescaled before the sum, optionally with TIES's sign vote. |
+
+Output: a name, a subfolder of your LoRA folder, and fp16 / bf16 / fp32. **Use
+it in the list** switches the merged LoRAs off and adds the new file at 1.
+
+- Each layer keeps the first LoRA's key names. Names for the same weight from
+  other trainers are recognised and merged into it: kohya and diffusers / PEFT
+  names of an SD 1.x / SDXL UNet, and kohya and diffusers names of Flux / Chroma.
+- Block weights are mapped the same way the generation applies them. Checked
+  against the loader of ComfyUI / reForge on SDXL and Flux: an Exact merge
+  equals the separate LoRAs to about 1e-7.
+- LoHa, LoKr, DoRA and Tucker LoCon layers cannot be merged (they are not
+  plain products). Exact copies such a layer if only one LoRA has it; the
+  other methods stop and name it.
+- The file records how it was made (`lora_mixer_merge` in its metadata).
+
 ## On and off mechanism
 
 The accordion's checkbox decides where your LoRAs live.
@@ -179,11 +207,13 @@ tags it added.
 ## Files
 
 ```
-scripts/lora_mixer.py      UI, prompt injection, /lora-mixer/* routes (list, blocks, convert)
+scripts/lora_mixer.py      UI, prompt injection, /lora-mixer/* routes (list, blocks, convert, merge)
 lib_loramixer/tags.py      building and reading <lora:...> tags
 lib_loramixer/blocks.py    block layouts, presets, which block a weight belongs to
 lib_loramixer/hook.py      block weights inside the WebUI's LoRA loader
 lib_loramixer/catalog.py   the LoRA list, read through the WebUI's own LoRA page
+lib_loramixer/merge.py     merging / resizing LoRA files (no WebUI imports)
+lib_loramixer/export.py    Merge & export: mixer rows to merge inputs, saving
 javascript/lora_mixer.js   the list, picker, block editor and floating window
 style.css
 ```
@@ -196,6 +226,8 @@ style.css
 - Block weights follow the idea and the `lbw=` layouts of
   [LoRA Block Weight](https://github.com/hako-mikan/sd-webui-lora-block-weight)
   by hako-mikan. No code is shared.
+- Merge methods follow [LoRA Power-Merger](https://github.com/larsupb/LoRA-Merger-ComfyUI)
+  by larsupb and the TIES / DARE papers. No code is shared.
 - Style / content blocks: *Implicit Style-Content Separation using B-LoRA*,
   Yarden Frenkel, Yael Vinker, Ariel Shamir, Daniel Cohen-Or (ECCV 2024).
 

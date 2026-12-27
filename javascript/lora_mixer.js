@@ -22,6 +22,8 @@
         grid: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>',
         list: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><rect x="3.5" y="4.5" width="3" height="3" rx="0.5"/><rect x="3.5" y="10.5" width="3" height="3" rx="0.5"/><rect x="3.5" y="16.5" width="3" height="3" rx="0.5"/></svg>',
         all: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg>',
+        merge: '<svg viewBox="0 0 24 24"><path d="M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 1 6 6"/><path d="M18 3v6a6 6 0 0 1-6 6"/><path d="M12 15v6"/></svg>',
+        close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     };
 
     let catalog = null;          // [{name, tag, folder, preview, weight, triggers, sd, hash}]
@@ -546,6 +548,255 @@
 
     // -------------------------------------------------------------- stack
 
+    // ------------------------------------------------------ merge & export
+
+    const EXPORT_KEY = "lora-mixer-export";
+    const METHODS = [
+        ["concat", "Exact", "Stacks the LoRAs' ranks. The file gives exactly what the list gives now; its rank is the sum of their ranks."],
+        ["svd", "SVD", "Exact stack, then reduced to a rank or to the share of each layer's strength to keep. Smaller file, a little detail lost. With one LoRA on, this is remake dimension."],
+        ["ties", "TIES", "Per layer, each LoRA keeps its strongest changes (density), one sign wins per weight, and only what agrees is summed. For LoRAs that fight each other."],
+        ["dare", "DARE", "Each LoRA drops changes at random (keeping density) and is rescaled before the sum. Optional sign vote as in TIES."],
+    ];
+
+    class ExportPanel {
+        constructor(stack) {
+            this.stack = stack;
+            this.prefs = Object.assign({ method: "concat", rank: 64, energy: 0, density: 90, sign: false, average: false,
+                seed: 0, dtype: "fp16", folder: "", bake: true }, loadJSON(EXPORT_KEY, {}));
+            this.node = el("div", "ls-export");
+            this.node.hidden = true;
+            this.build();
+        }
+
+        savePrefs() {
+            const { name, ...keep } = this.prefs;
+            try { localStorage.setItem(EXPORT_KEY, JSON.stringify(keep)); } catch (e) { /* storage unavailable */ }
+        }
+
+        toggle() {
+            this.node.hidden = !this.node.hidden;
+            this.stack.exportBtn.classList.toggle("ls-active", !this.node.hidden);
+            if (!this.node.hidden) {
+                if (!this.nameTouched) this.nameInput.value = this.suggestName();
+                this.refresh();
+            }
+        }
+
+        rows() {
+            return this.stack.items.filter((i) => i.on && !i.out);
+        }
+
+        suggestName() {
+            const names = this.rows().map((i) => i.name.replace(/[^\w.-]+/g, "_"));
+            if (!names.length) return "";
+            const m = this.prefs.method;
+            const rank = Number(this.prefs.rank) > 0 ? `_r${this.prefs.rank}` : "";
+            const suffix = m === "svd" ? (rank || `_e${this.prefs.energy}`) : m === "concat" ? "" : `_${m}${rank}`;
+            if (names.length === 1) return `${names[0]}${suffix || "_copy"}`;
+            const base = names.slice(0, 3).join("-") + (names.length > 3 ? `-${names.length - 3}more` : "");
+            return `${base}_merged${suffix}`.slice(0, 140);
+        }
+
+        field(label, input, hint) {
+            const f = el("label", "ls-field");
+            f.append(el("span", "ls-field-label", label), input);
+            if (hint) f.title = hint;
+            return f;
+        }
+
+        number(key, min, max, step) {
+            const i = el("input", "ls-num ls-num-wide");
+            i.type = "number"; i.min = min; i.max = max; i.step = step || 1;
+            i.value = this.prefs[key];
+            i.addEventListener("change", () => { this.prefs[key] = parseFloat(i.value) || 0; this.savePrefs(); this.refresh(); });
+            return i;
+        }
+
+        check(key, label, hint) {
+            const l = el("label", "ls-check");
+            const c = el("input"); c.type = "checkbox"; c.checked = !!this.prefs[key];
+            c.addEventListener("change", () => { this.prefs[key] = c.checked; this.savePrefs(); this.refresh(); });
+            l.append(c, el("span", "", label));
+            if (hint) l.title = hint;
+            return l;
+        }
+
+        seg(key, options) {
+            const box = el("div", "ls-seg");
+            box._buttons = options.map(([value, label, about]) => {
+                const b = el("button", "ls-btn ls-seg-btn", label);
+                b.type = "button"; b.title = about || "";
+                b.addEventListener("click", () => { this.prefs[key] = value; this.savePrefs(); this.refresh(); });
+                b._value = value;
+                box.append(b);
+                return b;
+            });
+            return box;
+        }
+
+        group(title, ...children) {
+            const g = el("div", "ls-group ls-export-group");
+            g.append(el("div", "ls-group-title", title));
+            const body = el("div", "ls-export-fields");
+            body.append(...children);
+            g.append(body);
+            return g;
+        }
+
+        build() {
+            const head = el("div", "ls-blocks-head");
+            head.append(el("span", "ls-blocks-title", "Merge & export"), el("span", "ls-spacer"));
+            const close = iconButton("close", "Close");
+            close.addEventListener("click", () => this.toggle());
+            head.append(close);
+
+            this.source = el("div", "ls-note ls-export-source");
+            this.bake = this.check("bake", "Bake in the list's weights (weight, TE / UNet, block weights)",
+                "On: the file reproduces the list as it is now, to be used at weight 1. Off: every LoRA at 1, no block weights.");
+
+            this.methodSeg = this.seg("method", METHODS);
+            this.methodAbout = el("div", "ls-note");
+
+            this.rankIn = this.number("rank", 1, 1024);
+            this.energyIn = this.number("energy", 0, 100, 0.5);
+            this.densityIn = this.number("density", 1, 100);
+            this.seedIn = this.number("seed", 0, 2 ** 31 - 1);
+            this.rankField = this.field("Rank", this.rankIn, "Rank of every layer in the new file (at most). Empty or 0: the sum of the input ranks (TIES / DARE) or no limit (SVD with energy).");
+            this.energyField = this.field("Keep energy %", this.energyIn, "SVD: per layer, keep the fewest ranks that hold this share of the layer's strength (squared singular values). 0 = off: use Rank only. 99 is a good start.");
+            this.densityField = this.field("Density %", this.densityIn, "Share of each LoRA's changes that is kept before the sum.");
+            this.seedField = this.field("Seed", this.seedIn, "DARE's random drop.");
+            this.signCheck = this.check("sign", "Sign vote", "Keep only the changes that agree with the sign most LoRAs push a weight to (TIES does this always).");
+            this.avgCheck = this.check("average", "Average, not sum", "Off: changes add up, as LoRAs stack in the WebUI. On: averaged where several LoRAs change a weight (weaker).");
+
+            this.nameInput = el("input", "ls-text");
+            this.nameInput.type = "text";
+            this.nameInput.placeholder = "file name";
+            this.nameInput.addEventListener("input", () => { this.nameTouched = !!this.nameInput.value; });
+            this.folderInput = el("input", "ls-text");
+            this.folderInput.type = "text";
+            this.folderInput.placeholder = "LoRA folder (top level)";
+            this.folderInput.value = this.prefs.folder || "";
+            this.folderList = el("datalist");
+            this.folderList.id = `lora_mixer_export_folders_${this.stack.tab}`;
+            this.folderInput.setAttribute("list", this.folderList.id);
+            this.folderInput.addEventListener("change", () => { this.prefs.folder = this.folderInput.value.trim(); this.savePrefs(); });
+            this.dtypeSeg = this.seg("dtype", [["fp16", "fp16", "Half precision: the usual LoRA size."], ["bf16", "bf16", "Half precision with fp32's range; fine for Flux and other transformer LoRAs."], ["fp32", "fp32", "Full precision, twice the size."]]);
+            this.overwrite = this.check("overwrite", "Overwrite", "Replace a file of the same name.");
+            this.prefs.overwrite = false;
+
+            this.runBtn = el("button", "ls-btn ls-export-run", ICON.merge + "<span>Export</span>");
+            this.runBtn.type = "button";
+            this.runBtn.addEventListener("click", () => this.run());
+            this.status = el("div", "ls-note ls-export-status");
+            this.useBtn = el("button", "ls-btn ls-reset", "Use it in the list");
+            this.useBtn.type = "button";
+            this.useBtn.hidden = true;
+            this.useBtn.title = "Switch the merged LoRAs off and add the new file at weight 1";
+            this.useBtn.addEventListener("click", () => this.useResult());
+
+            this.methodGroup = this.group("Method", this.methodSeg, this.methodAbout);
+            this.paramGroup = this.group("Rank", this.rankField, this.energyField, this.densityField, this.signCheck, this.avgCheck, this.seedField);
+            const outGroup = this.group("Output", this.field("Name", this.nameInput), this.field("Folder", this.folderInput),
+                this.folderList, this.field("Precision", this.dtypeSeg), this.overwrite);
+            const foot = el("div", "ls-export-foot");
+            foot.append(this.runBtn, this.useBtn, this.status);
+            const src = this.group("Source", this.source, this.bake);
+            this.node.append(head, src, this.methodGroup, this.paramGroup, outGroup, foot);
+        }
+
+        refresh() {
+            if (this.node.hidden) return;
+            const rows = this.rows();
+            const split = this.stack.split;
+            this.source.textContent = rows.length
+                ? rows.map((i) => {
+                    const w = split ? `TE ${i.te} / UNet ${i.unet}` : `${i.w}`;
+                    return `${i.name} (${w}${i.lbw && !isNeutral(i.lbw) ? ", blocks" : ""})`;
+                }).join(" · ")
+                : "No LoRA is on. Switch on the LoRAs to merge, or one LoRA to resize.";
+            const m = this.prefs.method;
+            for (const s of [this.methodSeg, this.dtypeSeg]) {
+                s._buttons.forEach((b) => b.classList.toggle("ls-active", b._value === this.prefs[s === this.methodSeg ? "method" : "dtype"]));
+            }
+            this.methodAbout.textContent = (METHODS.find((x) => x[0] === m) || METHODS[0])[2];
+            this.paramGroup.hidden = m === "concat";
+            this.energyField.hidden = m !== "svd";
+            this.densityField.hidden = !(m === "ties" || m === "dare");
+            this.signCheck.hidden = m !== "dare";
+            this.avgCheck.hidden = !(m === "ties" || m === "dare");
+            this.seedField.hidden = m !== "dare";
+            if (catalog && this.folderList.childElementCount === 0) {
+                const folders = [...new Set(catalog.map((c) => c.folder).filter(Boolean))].sort();
+                folders.forEach((f) => { const o = el("option"); o.value = f; this.folderList.append(o); });
+            }
+            if (!this.nameTouched && !this.running) this.nameInput.value = this.suggestName();
+            this.runBtn.disabled = !rows.length || this.running;
+        }
+
+        run() {
+            const rows = this.rows();
+            if (!rows.length || this.running) return;
+            const name = this.nameInput.value.trim() || this.suggestName();
+            this.nameInput.value = name;
+            this.running = true;
+            this.useBtn.hidden = true;
+            this.refresh();
+            this.status.textContent = "Starting…";
+            const poll = setInterval(() => {
+                fetch("./lora-mixer/merge-progress").then((r) => r.json()).then((p) => {
+                    if (this.running && p.running) this.status.textContent = p.total ? `${p.stage}… ${p.done} / ${p.total} layers` : `${p.stage}…`;
+                }).catch(() => {});
+            }, 600);
+            const body = {
+                state: { split: this.stack.split, items: this.stack.items }, method: this.prefs.method,
+                rank: this.prefs.rank, energy: this.prefs.energy, density: this.prefs.density, sign_vote: this.prefs.sign,
+                average: this.prefs.average, seed: this.prefs.seed, dtype: this.prefs.dtype, bake: this.prefs.bake,
+                name, folder: this.folderInput.value.trim(), overwrite: !!this.prefs.overwrite,
+            };
+            fetch("./lora-mixer/merge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+                .then((r) => r.json())
+                .then((d) => {
+                    if (!d || !d.ok) {
+                        this.status.textContent = "Not saved: " + ((d && d.error) || "unknown error");
+                        this.status.classList.add("ls-export-error");
+                        return;
+                    }
+                    this.status.classList.remove("ls-export-error");
+                    const mb = (d.size / 1048576).toFixed(1);
+                    const rank = d.rank_min === d.rank_max ? `rank ${d.rank_max}` : `rank ${d.rank_min}–${d.rank_max}`;
+                    const parts = [`Saved ${d.name}.safetensors: ${d.modules} layers, ${rank}, ${mb} MB, ${d.seconds}s on ${d.device}.`];
+                    if (d.exact_error != null) {
+                        const pct = d.exact_error * 100;
+                        parts.push(`Differs from the list by ${pct < 0.001 ? "less than 0.001" : pct.toFixed(3)}% (before ${this.prefs.dtype} rounding).`);
+                    }
+                    if (d.kept_energy != null) parts.push(`Kept ${(d.kept_energy * 100).toFixed(1)}% of the strength on average (worst layer ${(d.kept_energy_min * 100).toFixed(1)}%).`);
+                    if (d.unsupported && d.unsupported.length) parts.push(`Copied unchanged (LoHa / LoKr / DoRA): ${d.unsupported.map((u) => u[0]).join(", ")}.`);
+                    if (this.prefs.bake) parts.push("Use it at weight 1 with no block weights.");
+                    this.status.textContent = parts.join(" ");
+                    this.result = d;
+                    this.useBtn.hidden = false;
+                    this.nameTouched = false;
+                    loadCatalog(true).then(() => this.stack.render());
+                })
+                .catch((e) => { this.status.textContent = "Not saved: " + e; })
+                .finally(() => { clearInterval(poll); this.running = false; this.refresh(); });
+        }
+
+        useResult() {
+            const d = this.result;
+            if (!d) return;
+            const merged = new Set(this.rows().map((i) => i.name));
+            this.stack.items.forEach((i) => { if (merged.has(i.name)) i.on = false; });
+            const c = findLora(d.name);
+            const name = c ? c.tag : d.name;
+            if (!this.stack.items.some((i) => i.name.toLowerCase() === name.toLowerCase())) {
+                this.stack.items.push({ name, on: true, w: 1, te: 1, unet: 1, lbw: null, out: false });
+            }
+            this.useBtn.hidden = true;
+            this.stack.change();
+        }
+    }
+
     class Stack {
         constructor(tab) {
             this.tab = tab;
@@ -617,10 +868,13 @@
                 this.change();
             });
             this.count = el("span", "ls-count");
-            bar.append(this.addBtn, this.count, el("span", "ls-spacer"), this.splitBtn, this.allBtn);
+            this.exportBtn = iconButton("merge", "Merge & export: save the LoRAs that are on as one LoRA file, or resize one", "ls-export-btn");
+            this.exportBtn.addEventListener("click", () => this.exporter.toggle());
+            bar.append(this.addBtn, this.count, el("span", "ls-spacer"), this.exportBtn, this.splitBtn, this.allBtn);
             this.list = el("div", "ls-list");
             this.picker = new Picker(this);
-            this.root.append(bar, this.picker.node, this.list);
+            this.exporter = new ExportPanel(this);
+            this.root.append(bar, this.picker.node, this.exporter.node, this.list);
         }
 
         add(c) {
@@ -657,6 +911,7 @@
             const out = this.items.length - shown.length;
             this.count.textContent = shown.length ? `${shown.filter((i) => i.on).length} of ${shown.length} on` : "";
             this.splitBtn.classList.toggle("ls-active", this.split);
+            if (this.exporter) this.exporter.refresh();
             this.allBtn.classList.toggle("ls-active", shown.length > 0 && shown.every((i) => i.on));
             this.list.innerHTML = "";
             if (out) {

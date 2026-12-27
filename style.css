@@ -404,3 +404,37 @@
 
 /* In the floating window the picker fits the window instead of spilling out of it. */
 .ls-float .ls-picker { height: max(200px, calc(var(--ls-float-h, 460px) - 112px)); min-height: 0; }
+
+/* ---- merge & export */
+.ls-export {
+    margin: 6px 0;
+    padding: 8px;
+    border: 1px solid var(--ls-border);
+    border-radius: 8px;
+    background: var(--ls-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.ls-export[hidden], .ls-export [hidden] { display: none !important; }
+.ls-export-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ls-field { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm, 13px); }
+.ls-field-label { color: var(--ls-sub); white-space: nowrap; }
+.ls-root .ls-num.ls-num-wide { width: 72px; }
+.ls-root .ls-text {
+    height: 30px;
+    min-width: 180px;
+    padding: 0 8px;
+    border: 1px solid var(--ls-border);
+    border-radius: 8px;
+    background: var(--input-background-fill, var(--ls-bg2));
+    color: var(--ls-text);
+    font-size: var(--text-sm, 13px);
+}
+.ls-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm, 13px); cursor: pointer; }
+.ls-export-source { line-height: 1.5; }
+.ls-export-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ls-root .ls-export-run { font-weight: 600; border-color: var(--ls-accent); }
+.ls-root .ls-export-run:disabled { opacity: 0.5; cursor: default; }
+.ls-export-status { flex: 1 1 260px; }
+.ls-export-status.ls-export-error { color: var(--error-text-color, #e5484d); }

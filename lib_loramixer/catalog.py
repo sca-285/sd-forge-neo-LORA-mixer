@@ -361,3 +361,35 @@ def thumbnail(key):
     except Exception:
         pass
     return data, "image/webp"
+
+
+def path_of(name):
+    """The file of a LoRA as the mixer names it (its <lora:...> name), or None."""
+    page = _lora_page()
+    networks = _networks(page) if page is not None else None
+    if networks is None:
+        return None
+    for table in ("available_network_aliases", "available_networks"):
+        on_disk = getattr(networks, table, {}).get(name)
+        if on_disk is not None and getattr(on_disk, "filename", None):
+            return on_disk.filename
+    low = str(name).lower()
+    for table in ("available_network_aliases", "available_networks"):
+        for key, on_disk in getattr(networks, table, {}).items():
+            if str(key).lower() == low and getattr(on_disk, "filename", None):
+                return on_disk.filename
+    return None
+
+
+def invalidate():
+    """Make the next list request read the folders again (a new file was saved)."""
+    global _cache
+    with _lock:
+        _cache = None
+    page = _lora_page()
+    networks = _networks(page) if page is not None else None
+    try:
+        if networks is not None:
+            networks.list_available_networks()
+    except Exception as e:
+        print(f"[LoRA Mixer] could not refresh the LoRA list: {e}")

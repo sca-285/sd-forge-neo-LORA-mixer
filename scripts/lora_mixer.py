@@ -22,7 +22,7 @@ EXTENSION_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if EXTENSION_ROOT not in sys.path:
     sys.path.insert(0, EXTENSION_ROOT)
 
-from lib_loramixer import blocks, catalog, hook, tags  # noqa: E402
+from lib_loramixer import blocks, catalog, export, hook, tags  # noqa: E402
 
 INFOTEXT_KEY = "LoRA Mixer"           # written with the image: how many tags the mixer added
 
@@ -81,6 +81,22 @@ def on_app_started(_demo, app):
             prompt, state = tags.absorb(state, prompt, fam if fam != "other" else None)
         return {"prompt": prompt, "state": state}
 
+    def merge_export(body: dict = Body(...)):
+        """Merge the rows that are on into one LoRA file (or resize one LoRA)."""
+        try:
+            return export.run(body)
+        except export.ExportError as e:
+            return {"ok": False, "error": str(e)}
+        except Exception as e:      # report, never take the WebUI down
+            import traceback
+            traceback.print_exc()
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+    def merge_progress():
+        return dict(export.progress)
+
+    app.add_api_route("/lora-mixer/merge", merge_export, methods=["POST"])
+    app.add_api_route("/lora-mixer/merge-progress", merge_progress, methods=["GET"])
     app.add_api_route("/lora-mixer/list", lora_list, methods=["GET"])
     app.add_api_route("/lora-mixer/thumb", thumb, methods=["GET"])
     app.add_api_route("/lora-mixer/convert", convert, methods=["POST"])

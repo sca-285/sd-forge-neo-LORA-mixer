@@ -95,7 +95,10 @@ DIT_GROUPS = [
     ("layers", "L", "Layers"),
     ("single_blocks", "S", "Single blocks"),
 ]
-_DIT_KEY = re.compile(r"(?:^|\.)(" + "|".join(g[0] for g in DIT_GROUPS) + r")\.(\d+)\.")
+# Only containers directly under the diffusion model: Anima's text adapter has
+# blocks of its own (diffusion_model.llm_adapter.blocks.N), which are not the
+# model's blocks.
+_DIT_KEY = re.compile(r"diffusion_model\.(" + "|".join(g[0] for g in DIT_GROUPS) + r")\.(\d+)\.")
 _DIT_PREFIX = {g[0]: g[1] for g in DIT_GROUPS}
 GROUP_LABELS = {g[1]: g[2] for g in DIT_GROUPS}
 GROUP_LABELS.update({"IN": "Input blocks", "M": "Middle block", "OUT": "Output blocks"})
