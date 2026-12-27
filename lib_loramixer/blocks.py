@@ -95,16 +95,28 @@ DIT_GROUPS = [
     ("layers", "L", "Layers"),
     ("single_blocks", "S", "Single blocks"),
 ]
-# Only containers directly under the diffusion model: Anima's text adapter has
-# blocks of its own (diffusion_model.llm_adapter.blocks.N), which are not the
-# model's blocks.
-_DIT_KEY = re.compile(r"diffusion_model\.(" + "|".join(g[0] for g in DIT_GROUPS) + r")\.(\d+)\.")
+# Only containers directly under the diffusion model (or at the top of a file
+# that holds the diffusion model alone): Anima's text adapter has blocks of its
+# own (diffusion_model.llm_adapter.blocks.N), which are not the model's blocks.
+_DIT_KEY = re.compile(r"(?:^|diffusion_model\.)(" + "|".join(g[0] for g in DIT_GROUPS) + r")\.(\d+)\.")
 _DIT_PREFIX = {g[0]: g[1] for g in DIT_GROUPS}
 GROUP_LABELS = {g[1]: g[2] for g in DIT_GROUPS}
 GROUP_LABELS.update({"IN": "Input blocks", "M": "Middle block", "OUT": "Output blocks"})
 
 _DYNAMIC = {}        # family -> {"label": str, "names": [...]}, registered from the loaded model
 LABELS = {"sdxl": "SDXL", "sd1": "SD 1.x"}
+
+
+# Layouts offered before a model of the family is selected, with the block
+# counts of the released models. A selected model that has other counts gets
+# a layout of its own (hook._register), so these are only a starting point.
+DEFAULT_DIT = [
+    ("flux", "Flux / Chroma", [("D", 19), ("S", 38)]),
+    ("qwen", "Qwen-Image", [("T", 60)]),
+    ("zimage", "Z-Image", [("CR", 2), ("NR", 2), ("L", 30)]),
+    ("anima", "Anima", [("B", 28)]),
+    ("wan", "Wan 14B", [("B", 40)]),
+]
 
 
 def register(family, label, groups):
@@ -292,7 +304,10 @@ def resolve(spec, family):
         return weights
     fam, names = family_of(spec)
     if fam != family:
-        return None
+        # Same layout under another name (Flux and Chroma, a default and the loaded model)
+        if names_of(family) is None or len(names_of(family)) != len(spec):
+            return None
+        names = names_of(family)
     weights = dict(zip(names, spec))
     for block in full_of(family):
         if block in weights:
@@ -520,3 +535,57 @@ def lora_arch_of_file(path):
     except Exception:
         return None
     return lora_arch(header.keys())
+
+
+_LORA_PREFIX = re.compile(r"^(lora_unet_|lora_transformer_|transformer\.|diffusion_model\.|model\.diffusion_model\.|"
+                          r"base_model\.model\.|unet\.)+")
+
+
+def lora_dit_family(keys):
+    """A guess of the transformer family a DiT LoRA is for, from its key names:
+    'flux', 'qwen', 'zimage', 'anima', 'wan' or None."""
+    seen = set()
+    for k in keys:
+        if k == "__metadata__":
+            continue
+        n = _LORA_PREFIX.sub("", k).replace(".", "_")
+        for c in ("single_transformer_blocks", "double_blocks", "single_blocks", "transformer_blocks",
+                  "context_refiner", "noise_refiner", "layers", "blocks"):
+            if n.startswith(c + "_"):
+                seen.add(c)
+                if c == "blocks":
+                    if "_mlp_layer" in n or "_q_proj" in n or "_adaln_modulation" in n:
+                        seen.add("cosmos")
+                    if "_ffn_" in n or re.search(r"_self_attn_[qkvo](_|$)", n) or "_cross_attn_k_img" in n:
+                        seen.add("wanish")
+                break
+    if seen & {"double_blocks", "single_blocks", "single_transformer_blocks"}:
+        return "flux"
+    if seen & {"context_refiner", "noise_refiner"} or "layers" in seen:
+        return "zimage"
+    if "transformer_blocks" in seen:
+        return "qwen"
+    if "cosmos" in seen:
+        return "anima"
+    if "wanish" in seen or "blocks" in seen:
+        return "wan"
+    return None
+
+
+def lora_dit_family_of_file(path):
+    import json
+    import struct
+    if not str(path).lower().endswith(".safetensors"):
+        return None
+    try:
+        with open(path, "rb") as f:
+            n = struct.unpack("<Q", f.read(8))[0]
+            if n <= 0 or n > 100_000_000:
+                return None
+            return lora_dit_family(json.loads(f.read(n)).keys())
+    except Exception:
+        return None
+
+
+for _fam, _label, _groups in DEFAULT_DIT:
+    register(_fam, _label, _groups)

@@ -90,7 +90,7 @@
         }
         const sdModel = modelFam === "sdxl" || modelFam === "sd1";
         if (info && info.arch === "dit" && sdModel) {
-            return "This LoRA looks like one for a transformer model (Flux, Qwen, Anima…), not for the selected SD 1.x / SDXL model.";
+            return "This LoRA is for a transformer model (Flux, Qwen, Anima…), not for the selected SD 1.x / SDXL model. The values are kept and apply once you select a model of that layout.";
         }
         if (info && info.arch === "sd" && !sdModel) {
             return "This LoRA looks like one for SD 1.x / SDXL, not for the selected model.";
@@ -1090,10 +1090,19 @@
         blockEditor(item, info) {
             const box = el("div", "ls-blocks");
             const modelFam = blockInfo.family;
-            const fams = Object.keys(blockInfo.layouts);
-            // The layout: the one the values are in, else the one last chosen, else the model's.
-            let fam = familyOf(item.lbw) || item._fam || (blockInfo.layouts[modelFam] ? modelFam : "sdxl");
+            // Layouts that fit the LoRA: SD 1.x / SDXL for a UNet LoRA, the transformer
+            // ones for a DiT LoRA (all when it cannot be told), plus the model's own.
+            const isSd = (f) => f === "sdxl" || f === "sd1";
+            const arch = info && info.arch;
+            let fams = Object.keys(blockInfo.layouts).filter((f) => !arch || (arch === "sd") === isSd(f) || f === modelFam);
+            if (!fams.length) fams = Object.keys(blockInfo.layouts);
+            // The layout: the one the values are in, else the one last chosen, else the
+            // model's when it fits the LoRA, else the one the LoRA's keys point to.
+            const own = info && info.fam && blockInfo.layouts[info.fam] ? info.fam : null;
+            const modelFits = blockInfo.layouts[modelFam] && (!arch || (arch === "sd") === isSd(modelFam));
+            let fam = familyOf(item.lbw) || item._fam || (modelFits ? modelFam : own) || (arch === "dit" ? fams.find((f) => !isSd(f)) : "sdxl");
             if (!blockInfo.layouts[fam]) fam = fams[0];
+            if (!fams.includes(fam)) fams.push(fam);
             const names = blockInfo.layouts[fam] || [];
             const vals = item.lbw && familyOf(item.lbw) === fam ? item.lbw.slice() : names.map(() => 1);
 

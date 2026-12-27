@@ -118,10 +118,13 @@ def _file_meta(path, old):
     m, s = _stat(path)
     ci = _civitai_file(path)
     cim = _stat(ci)[0] if ci else 0
-    if old and old.get("m") == m and old.get("s") == s and old.get("ci") == ci and old.get("cim") == cim:
+    if old and old.get("m") == m and old.get("s") == s and old.get("ci") == ci and old.get("cim") == cim \
+            and "fam" in old:
         return old
-    arch = old.get("arch") if old and old.get("m") == m and old.get("s") == s else blocks.lora_arch_of_file(path)
-    return {"m": m, "s": s, "arch": arch, "ci": ci, "cim": cim, "words": _civitai_words(ci)}
+    same = old and old.get("m") == m and old.get("s") == s
+    arch = old.get("arch") if same else blocks.lora_arch_of_file(path)
+    fam = old.get("fam") if same and "fam" in old else (blocks.lora_dit_family_of_file(path) if arch == "dit" else None)
+    return {"m": m, "s": s, "arch": arch, "fam": fam, "ci": ci, "cim": cim, "words": _civitai_words(ci)}
 
 
 def _lora_page():
@@ -284,6 +287,7 @@ def build(refresh=False):
                 "sd": "" if sd == "Unknown" else sd,
                 "hash": item.get("shorthash") or "",
                 "arch": meta.get("arch"),
+                "fam": meta.get("fam"),
                 "mt": int((meta.get("m") or 0) // 1_000_000_000),
             })
         out.sort(key=lambda x: (x["folder"].lower(), x["name"].lower()))
