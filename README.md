@@ -152,6 +152,20 @@ In the prompt an SD 1.x / SDXL block-weighted LoRA is written as
 the WebUI's own LoRA loader, so this also works when typed by hand, and a
 preset name works there too (`lbw=No text encoder`).
 
+### Preset weights (curves)
+
+Next to the presets, **Preset weights…** offers SuperMerger's curve presets
+(GRAD_V, GRAD_A, FLAT_25, WRAP08-16, MID12_50, OUT07, OUT12, RING…, SMOOTHSTEP
+and its multiples, COSINE, CUBIC_HERMITE and their reverses). They are drawn
+over the layout: exactly on SD 1.x, and SDXL's IN00-IN08 / OUT00-OUT08 spread
+over the same curve by depth. A transformer has no UNet middle, so there the
+curves that only rise or fall (SMOOTHSTEP, COSINE, FLAT, OUT07 / OUT12 and their
+reverses) are listed first, as early → late, and run from the first block to
+the last of each block group (Flux / Chroma: double blocks, then single blocks).
+The V, A, ring and wrap shapes stay available as "UNet shapes", approximate on
+transformers. The text encoder keeps its value. The values land in the cells,
+so they can be edited afterwards.
+
 ## Merge & export
 
 The merge button in the list's toolbar saves the LoRAs that are on as **one
@@ -179,6 +193,20 @@ it in the list** switches the merged LoRAs off and adds the new file at 1.
   plain products). Exact copies such a layer if only one LoRA has it; the
   other methods stop and name it.
 - The file records how it was made (`lora_mixer_merge` in its metadata).
+
+**Metadata**, as SuperMerger offers it:
+
+| Mode | The new file's metadata |
+|---|---|
+| **Create new** | Only what says what the LoRA is for (base model, network type), from the first LoRA. |
+| **New, no output name** | The same, without `ss_output_name`. |
+| **Merge** | The first LoRA's metadata, every LoRA's metadata kept whole (`sshs_cp0`, `sshs_cp1`, … with its weights in `sshs_ratio` / `sshs_blocks`), and the tag frequencies of all of them added together. |
+| **Save all** | As Merge, without merging the tags. |
+| **Use first LoRA** | The first LoRA's metadata as it is. |
+
+In every mode the rank, alpha, precision, name and merge recipe describe the
+new file, and hashes of the old files are dropped so the WebUI computes the new
+file's own.
 
 ## On and off mechanism
 
@@ -228,6 +256,9 @@ style.css
   by hako-mikan. No code is shared.
 - Merge methods follow [LoRA Power-Merger](https://github.com/larsupb/LoRA-Merger-ComfyUI)
   by larsupb and the TIES / DARE papers. No code is shared.
+- Preset weight curves and metadata modes from
+  [SuperMerger](https://github.com/hako-mikan/sd-webui-supermerger) by
+  hako-mikan (the curve values of its `mbwpresets_master.txt`).
 - Style / content blocks: *Implicit Style-Content Separation using B-LoRA*,
   Yarden Frenkel, Yael Vinker, Ariel Shamir, Daniel Cohen-Or (ECCV 2024).
 

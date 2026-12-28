@@ -458,25 +458,100 @@ def save(tensors, path, dtype="fp16", metadata=None):
     return os.path.getsize(path)
 
 
-def build_metadata(input_metas, recipe, ranks, name):
-    meta = {}
-    for m in input_metas:            # carry what tells loaders and sites what the LoRA is for
-        for k in ("ss_base_model_version", "modelspec.architecture", "ss_v2", "ss_network_module",
-                  "modelspec.implementation"):
-            if k in m and k not in meta:
-                meta[k] = m[k]
+META_MODES = ("new", "new_no_name", "merge", "save_all", "first")
+
+# What "new" keeps from the first LoRA: what loaders and sites read to know what it is for.
+_MINIMUM_META = ("ss_network_module", "ss_v2", "ss_sd_model_name", "ss_base_model_version",
+                 "modelspec.architecture", "modelspec.implementation", "modelspec.sai_model_spec")
+# Values that describe the old file and would be wrong for the new one.
+_STALE_META = ("sshs_model_hash", "sshs_legacy_hash", "modelspec.hash_sha256", "ss_network_dim",
+               "ss_network_alpha", "modelspec.title", "modelspec.date")
+
+
+def _json(value):
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except Exception:
+            return None
+    return value
+
+
+def _merge_tags(metas):
+    """ss_tag_frequency of every LoRA together: {dataset folder: {tag: count}},
+    counts of a folder found in several LoRAs added up."""
+    out = {}
+    for m in metas:
+        freq = _json(m.get("ss_tag_frequency"))
+        if not isinstance(freq, dict):
+            continue
+        for folder, tags in freq.items():
+            if not isinstance(tags, dict):
+                continue
+            into = out.setdefault(folder, {})
+            for tag, n in tags.items():
+                try:
+                    into[tag] = into.get(tag, 0) + int(n)
+                except (TypeError, ValueError):
+                    pass
+    return out
+
+
+def build_metadata(input_metas, recipe, ranks, name, mode="new", dtype="fp16", inputs=None):
+    """The new file's metadata, as SuperMerger offers it:
+    new          only what says what the LoRA is for, from the first LoRA
+    new_no_name  the same, without ss_output_name
+    merge        the first LoRA's metadata, every LoRA's metadata kept whole
+                 (sshs_cp0, sshs_cp1...), and the tag frequencies of all of them
+    save_all     the first LoRA's metadata and every LoRA's kept whole, tags not merged
+    first        the first LoRA's metadata as it is
+    In every mode rank, alpha, precision, name and the merge recipe describe the new file."""
+    mode = mode if mode in META_MODES else "new"
+    metas = [dict(m or {}) for m in input_metas] or [{}]
+    first = metas[0]
+    if mode in ("new", "new_no_name"):
+        meta = {k: first[k] for k in _MINIMUM_META if k in first}
+        for m in metas[1:]:
+            for k in _MINIMUM_META:
+                if k in m and k not in meta:
+                    meta[k] = m[k]
+    else:
+        meta = dict(first)
+    if mode in ("merge", "save_all"):
+        for i, m in enumerate(metas):
+            keep = dict(m)
+            if inputs and i < len(inputs):
+                inp = inputs[i]
+                keep["sshs_ratio"] = f"{inp.get('te', 1):g},{inp.get('unet', 1):g}"
+                if inp.get("lbw"):
+                    keep["sshs_blocks"] = ",".join(str(w) for w in inp["lbw"])
+                keep.setdefault("ss_output_name", inp.get("name", ""))
+            meta[f"sshs_cp{i}"] = json.dumps(keep, ensure_ascii=False)
+    if mode == "merge":
+        tags = _merge_tags(metas)
+        if tags:
+            meta["ss_tag_frequency"] = json.dumps(tags, ensure_ascii=False)
+    module = next((m["ss_network_module"] for m in metas if m.get("ss_network_module")), None)
+    if module and module in ("networks.lora", "lycoris.kohya"):
+        meta["ss_network_module"] = module
+    elif mode in ("new", "new_no_name"):
+        meta.pop("ss_network_module", None)
+    for k in _STALE_META:
+        meta.pop(k, None)
     r = max(ranks) if ranks else 0
     meta.update({
-        "ss_output_name": name,
         "ss_network_dim": str(r),
         "ss_network_alpha": str(r),
+        "ss_mixed_precision": dtype,
         "lora_mixer_merge": json.dumps(recipe, ensure_ascii=False),
         "modelspec.title": name,
         "modelspec.date": time.strftime("%Y-%m-%dT%H:%M:%S"),
     })
-    if meta.get("ss_network_module", "networks.lora") not in ("networks.lora", "lycoris.kohya"):
-        meta.pop("ss_network_module", None)
-    return meta
+    if mode == "new_no_name":
+        meta.pop("ss_output_name", None)
+    else:
+        meta["ss_output_name"] = name
+    return {k: v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for k, v in meta.items()}
 
 
 def check_exact(tensors, inputs, sample=12):

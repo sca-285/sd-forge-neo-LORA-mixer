@@ -399,7 +399,10 @@
 .lrm-group-head { display: flex; align-items: center; gap: 6px; }
 .lrm-group-title { font-size: var(--text-sm, 13px); font-weight: 600; }
 .lrm-root .lrm-group-all { width: 64px; height: 26px; }
-.lrm-grid.lrm-grid-dense { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; }
+.lrm-grid.lrm-grid-dense { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 4px; }
+.lrm-root .lrm-grid-dense .lrm-cell-num { padding: 0 2px; -moz-appearance: textfield; appearance: textfield; }
+.lrm-root .lrm-grid-dense .lrm-cell-num::-webkit-inner-spin-button,
+.lrm-root .lrm-grid-dense .lrm-cell-num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .lrm-grid-dense .lrm-cell-num { height: 26px; }
 
 /* In the floating window the picker fits the window instead of spilling out of it. */

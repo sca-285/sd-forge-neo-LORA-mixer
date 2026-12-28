@@ -125,6 +125,98 @@
         }, 4000);
     }
 
+    // Curve presets of SuperMerger's "Preset Weights" (mbwpresets_master.txt), its 25
+    // UNet values (IN00-IN11, M00, OUT00-OUT11); its BASE value is left out. They are
+    // drawn over any layout by relative depth: SD 1.x exactly, SDXL's IN00-IN08 /
+    // OUT00-OUT08 spread over the same curve, a transformer's blocks in order from
+    // the first (IN00) through the middle (M00) to the last (OUT11).
+    const CURVES = [
+        ["GRAD_V", [1,0.9167,0.8333,0.75,0.6667,0.5833,0.5,0.4167,0.3333,0.25,0.1667,0.0833,0,0.0833,0.1667,0.25,0.3333,0.4167,0.5,0.5833,0.6667,0.75,0.8333,0.9167,1]],
+        ["GRAD_A", [0,0.0833,0.1667,0.25,0.3333,0.4167,0.5,0.5833,0.6667,0.75,0.8333,0.9167,1,0.9167,0.8333,0.75,0.6667,0.5833,0.5,0.4167,0.3333,0.25,0.1667,0.0833,0]],
+        ["FLAT_25", [0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25]],
+        ["FLAT_75", [0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75,0.75]],
+        ["WRAP08", [1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1]],
+        ["WRAP12", [1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1]],
+        ["WRAP14", [1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1]],
+        ["WRAP16", [1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1]],
+        ["MID12_50", [0,0,0,0,0,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0,0,0,0,0,0]],
+        ["OUT07", [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1]],
+        ["OUT12", [0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1]],
+        ["OUT12_5", [0,0,0,0,0,0,0,0,0,0,0,0,0.5,1,1,1,1,1,1,1,1,1,1,1,1]],
+        ["RING08_SOFT", [0,0,0,0,0,0.5,1,1,1,0.5,0,0,0,0,0,0.5,1,1,1,0.5,0,0,0,0,0]],
+        ["RING08_5", [0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0]],
+        ["RING10_5", [0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0]],
+        ["RING10_3", [0,0,0,0,0,0,1,1,1,1,1,0,0,0,1,1,1,1,1,0,0,0,0,0,0]],
+        ["SMOOTHSTEP", [0,0.0051,0.0197,0.043,0.0741,0.1121,0.1562,0.2056,0.2593,0.3164,0.3762,0.4376,0.5,0.5624,0.6238,0.6836,0.7407,0.7944,0.8438,0.8879,0.9259,0.957,0.9803,0.9949,1]],
+        ["REVERSE-SMOOTHSTEP", [1,0.9949,0.9803,0.957,0.9259,0.8879,0.8438,0.7944,0.7407,0.6836,0.6238,0.5624,0.5,0.4376,0.3762,0.3164,0.2593,0.2056,0.1562,0.1121,0.0741,0.043,0.0197,0.0051,0]],
+        ["SMOOTHSTEP*2", [0,0.0101,0.0394,0.0859,0.1481,0.2242,0.3125,0.4112,0.5185,0.6328,0.7523,0.8753,1,0.8753,0.7523,0.6328,0.5185,0.4112,0.3125,0.2242,0.1481,0.0859,0.0394,0.0101,0]],
+        ["R_SMOOTHSTEP*2", [1,0.9899,0.9606,0.9141,0.8519,0.7758,0.6875,0.5888,0.4815,0.3672,0.2477,0.1247,0,0.1247,0.2477,0.3672,0.4815,0.5888,0.6875,0.7758,0.8519,0.9141,0.9606,0.9899,1]],
+        ["SMOOTHSTEP*3", [0,0.0152,0.059,0.1289,0.2222,0.3364,0.4688,0.6168,0.7778,0.9492,0.8715,0.6871,0.5,0.3129,0.1285,0.0508,0.2222,0.3832,0.5312,0.6636,0.7778,0.8711,0.941,0.9848,1]],
+        ["R_SMOOTHSTEP*3", [1,0.9848,0.941,0.8711,0.7778,0.6636,0.5312,0.3832,0.2222,0.0508,0.1285,0.3129,0.5,0.6871,0.8715,0.9492,0.7778,0.6168,0.4688,0.3364,0.2222,0.1289,0.059,0.0152,0]],
+        ["SMOOTHSTEP*4", [0,0.0203,0.0787,0.1719,0.2963,0.4485,0.625,0.8223,0.963,0.7344,0.4954,0.2494,0,0.2494,0.4954,0.7344,0.963,0.8223,0.625,0.4485,0.2963,0.1719,0.0787,0.0203,0]],
+        ["R_SMOOTHSTEP*4", [1,0.9797,0.9213,0.8281,0.7037,0.5515,0.375,0.1777,0.037,0.2656,0.5046,0.7506,1,0.7506,0.5046,0.2656,0.037,0.1777,0.375,0.5515,0.7037,0.8281,0.9213,0.9797,1]],
+        ["SMOOTHSTEP/2", [0,0.0197,0.0741,0.1562,0.2593,0.3762,0.5,0.6238,0.7407,0.8438,0.9259,0.9803,1,0.9803,0.9259,0.8438,0.7407,0.6238,0.5,0.3762,0.2593,0.1562,0.0741,0.0197,0]],
+        ["R_SMOOTHSTEP/2", [1,0.9803,0.9259,0.8438,0.7407,0.6238,0.5,0.3762,0.2593,0.1562,0.0741,0.0197,0,0.0197,0.0741,0.1562,0.2593,0.3762,0.5,0.6238,0.7407,0.8438,0.9259,0.9803,1]],
+        ["SMOOTHSTEP/3", [0,0.043,0.1562,0.3164,0.5,0.6836,0.8438,0.957,1,0.957,0.8438,0.6836,0.5,0.3164,0.1562,0.043,0,0.043,0.1562,0.3164,0.5,0.6836,0.8438,0.957,1]],
+        ["R_SMOOTHSTEP/3", [1,0.957,0.8438,0.6836,0.5,0.3164,0.1562,0.043,0,0.043,0.1562,0.3164,0.5,0.6836,0.8438,0.957,1,0.957,0.8438,0.6836,0.5,0.3164,0.1562,0.043,0]],
+        ["SMOOTHSTEP/4", [0,0.0741,0.2593,0.5,0.7407,0.9259,1,0.9259,0.7407,0.5,0.2593,0.0741,0,0.0741,0.2593,0.5,0.7407,0.9259,1,0.9259,0.7407,0.5,0.2593,0.0741,0]],
+        ["R_SMOOTHSTEP/4", [1,0.9259,0.7407,0.5,0.2593,0.0741,0,0.0741,0.2593,0.5,0.7407,0.9259,1,0.9259,0.7407,0.5,0.2593,0.0741,0,0.0741,0.2593,0.5,0.7407,0.9259,1]],
+        ["COSINE", [1,0.9957,0.983,0.9619,0.933,0.8967,0.8536,0.8044,0.75,0.6913,0.6294,0.5653,0.5,0.4347,0.3706,0.3087,0.25,0.1956,0.1464,0.1033,0.067,0.0381,0.017,0.0043,0]],
+        ["REVERSE_COSINE", [0,0.0043,0.017,0.0381,0.067,0.1033,0.1464,0.1956,0.25,0.3087,0.3706,0.4347,0.5,0.5653,0.6294,0.6913,0.75,0.8044,0.8536,0.8967,0.933,0.9619,0.983,0.9957,1]],
+        ["TRUE_CUBIC_HERMITE", [0,0.199,0.3258,0.4246,0.4985,0.55,0.582,0.5974,0.5988,0.589,0.5709,0.5473,0.5208,0.4944,0.4707,0.4526,0.4429,0.4443,0.4596,0.4917,0.5432,0.617,0.7159,0.8426,1]],
+        ["TRUE_REVERSE_CUBIC_HERMITE", [1,0.801,0.6742,0.5754,0.5015,0.45,0.418,0.4026,0.4012,0.411,0.4291,0.4527,0.4792,0.5056,0.5293,0.5474,0.5571,0.5557,0.5404,0.5083,0.4568,0.383,0.2841,0.1574,0]],
+        ["FAKE_CUBIC_HERMITE", [0,0.1576,0.2849,0.3848,0.4599,0.513,0.5469,0.5643,0.5679,0.5605,0.5449,0.5238,0.5,0.4762,0.4551,0.4395,0.4321,0.4357,0.4531,0.487,0.5401,0.6152,0.7151,0.8424,1]],
+        ["FAKE_REVERSE_CUBIC_HERMITE", [1,0.8424,0.7151,0.6152,0.5401,0.487,0.4531,0.4357,0.4321,0.4395,0.4551,0.4762,0.5,0.5238,0.5449,0.5605,0.5679,0.5643,0.5469,0.513,0.4599,0.3848,0.2849,0.1576,0]],
+    ];
+
+    const round2 = (v) => Math.round(v * 100) / 100;     // fits the small cells of 58-block layouts
+
+    function curveAt(points, t) {            // points evenly spaced over 0..1
+        const x = Math.max(0, Math.min(1, t)) * (points.length - 1);
+        const i = Math.min(points.length - 2, Math.floor(x));
+        return points[i] + (points[i + 1] - points[i]) * (x - i);
+    }
+
+    // The values of a curve preset for a layout; the text encoder (BASE) keeps its value.
+    function curveValues(curve, names, fam, current) {
+        const ins = curve.slice(0, 12), mid = curve[12], outs = curve.slice(13);
+        const sd = names.every((n) => /^(BASE|IN\d+|M00|OUT\d+)$/.test(n));
+        if (sd) {
+            const deep = fam === "sdxl" ? 8 : 11;     // highest IN / OUT index of the full UNet
+            return names.map((n, i) => {
+                if (n === "BASE") return current[i];
+                if (n === "M00") return round(mid);
+                const k = parseInt(n.replace(/\D+/g, ""), 10) / deep;
+                return round(curveAt(n.startsWith("IN") ? ins : outs, k));
+            });
+        }
+        // A transformer: each group of blocks (Flux's double, then single blocks) runs
+        // the whole curve on its own, first block to last.
+        const out = current.slice();
+        const groups = new Map();
+        names.forEach((n, i) => {
+            if (n === "BASE") return;
+            const g = n.replace(/\d+$/, "");
+            if (!groups.has(g)) groups.set(g, []);
+            groups.get(g).push(i);
+        });
+        for (const idx of groups.values()) {
+            idx.forEach((i, k) => (out[i] = round2(curveAt(curve, idx.length > 1 ? k / (idx.length - 1) : 0.5))));
+        }
+        return out;
+    }
+
+    // Curves that only rise or only fall: "early vs late blocks", which keeps its
+    // meaning on a transformer. The others are shaped by the UNet's middle.
+    function isMonotonic(curve) {
+        let up = true, down = true;
+        for (let i = 1; i < curve.length; i++) {
+            if (curve[i] < curve[i - 1] - 1e-9) up = false;
+            if (curve[i] > curve[i - 1] + 1e-9) down = false;
+        }
+        return up || down;
+    }
+
     function isNeutral(values) {
         return !values || values.every((v) => Math.abs(v - 1) < 1e-9);
     }
@@ -562,7 +654,7 @@
         constructor(stack) {
             this.stack = stack;
             this.prefs = Object.assign({ method: "concat", rank: 64, energy: 0, density: 90, sign: false, average: false,
-                seed: 0, dtype: "fp16", folder: "", bake: true }, loadJSON(EXPORT_KEY, {}));
+                seed: 0, dtype: "fp16", folder: "", bake: true, meta: "new" }, loadJSON(EXPORT_KEY, {}));
             this.node = el("div", "lrm-export");
             this.node.hidden = true;
             this.build();
@@ -681,6 +773,13 @@
             this.folderInput.setAttribute("list", this.folderList.id);
             this.folderInput.addEventListener("change", () => { this.prefs.folder = this.folderInput.value.trim(); this.savePrefs(); });
             this.dtypeSeg = this.seg("dtype", [["fp16", "fp16", "Half precision: the usual LoRA size."], ["bf16", "bf16", "Half precision with fp32's range; fine for Flux and other transformer LoRAs."], ["fp32", "fp32", "Full precision, twice the size."]]);
+            this.metaSeg = this.seg("meta", [
+                ["new", "Create new", "Only what says what the LoRA is for (base model, network type), taken from the first LoRA."],
+                ["new_no_name", "New, no output name", "As Create new, without ss_output_name."],
+                ["merge", "Merge", "The first LoRA's metadata, every LoRA's metadata kept whole (sshs_cp0, sshs_cp1…) and the tag frequencies of all of them added together."],
+                ["save_all", "Save all", "The first LoRA's metadata, and every LoRA's metadata kept whole (sshs_cp0, sshs_cp1…). Tags are not merged."],
+                ["first", "Use first LoRA", "The first LoRA's metadata as it is (training settings, tags, comments)."],
+            ]);
             this.overwrite = this.check("overwrite", "Overwrite", "Replace a file of the same name.");
             this.prefs.overwrite = false;
 
@@ -698,10 +797,12 @@
             this.paramGroup = this.group("Rank", this.rankField, this.energyField, this.densityField, this.signCheck, this.avgCheck, this.seedField);
             const outGroup = this.group("Output", this.field("Name", this.nameInput), this.field("Folder", this.folderInput),
                 this.folderList, this.field("Precision", this.dtypeSeg), this.overwrite);
+            const metaGroup = this.group("Metadata", this.metaSeg, el("div", "lrm-note",
+                "In every mode the rank, alpha, precision, name and the merge recipe (lora_mixer_merge) describe the new file; old file hashes are dropped."));
             const foot = el("div", "lrm-export-foot");
             foot.append(this.runBtn, this.useBtn, this.status);
             const src = this.group("Source", this.source, this.bake);
-            this.node.append(head, src, this.methodGroup, this.paramGroup, outGroup, foot);
+            this.node.append(head, src, this.methodGroup, this.paramGroup, outGroup, metaGroup, foot);
         }
 
         refresh() {
@@ -715,8 +816,8 @@
                 }).join(" · ")
                 : "No LoRA is on. Switch on the LoRAs to merge, or one LoRA to resize.";
             const m = this.prefs.method;
-            for (const s of [this.methodSeg, this.dtypeSeg]) {
-                s._buttons.forEach((b) => b.classList.toggle("lrm-active", b._value === this.prefs[s === this.methodSeg ? "method" : "dtype"]));
+            for (const [s, key] of [[this.methodSeg, "method"], [this.dtypeSeg, "dtype"], [this.metaSeg, "meta"]]) {
+                s._buttons.forEach((b) => b.classList.toggle("lrm-active", b._value === this.prefs[key]));
             }
             this.methodAbout.textContent = (METHODS.find((x) => x[0] === m) || METHODS[0])[2];
             this.paramGroup.hidden = m === "concat";
@@ -751,7 +852,7 @@
                 state: { split: this.stack.split, items: this.stack.items }, method: this.prefs.method,
                 rank: this.prefs.rank, energy: this.prefs.energy, density: this.prefs.density, sign_vote: this.prefs.sign,
                 average: this.prefs.average, seed: this.prefs.seed, dtype: this.prefs.dtype, bake: this.prefs.bake,
-                name, folder: this.folderInput.value.trim(), overwrite: !!this.prefs.overwrite,
+                metadata: this.prefs.meta, name, folder: this.folderInput.value.trim(), overwrite: !!this.prefs.overwrite,
             };
             fetch("./lora-mixer/merge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
                 .then((r) => r.json())
@@ -1144,6 +1245,35 @@
                 });
                 presets.append(chip);
             }
+            const curveSel = el("select", "lrm-select lrm-curve");
+            curveSel.title = "SuperMerger's preset weights, drawn over this layout's blocks by depth. The text encoder keeps its value.";
+            curveSel.append(Object.assign(el("option"), { value: "", textContent: "Preset weights…" }));
+            const option = (i) => Object.assign(el("option"), { value: String(i), textContent: CURVES[i][0] });
+            if (names.every((n) => /^(BASE|IN\d+|M00|OUT\d+)$/.test(n))) {
+                CURVES.forEach((_c, i) => curveSel.append(option(i)));
+            } else {
+                const groupsOf = new Set(names.filter((n) => n !== "BASE").map((n) => n.replace(/\d+$/, ""))).size;
+                const early = Object.assign(el("optgroup"), { label: groupsOf > 1 ? "Early → late (each block group on its own)" : "Early → late" });
+                const unet = Object.assign(el("optgroup"), { label: "UNet shapes (approximate on transformers)" });
+                CURVES.forEach(([, c], i) => (isMonotonic(c) ? early : unet).append(option(i)));
+                curveSel.append(early, unet);
+                curveSel.title = "SuperMerger's preset weights. Early → late curves run from the first block to the last" +
+                    (groupsOf > 1 ? " of each group (Flux: double blocks, then single blocks)" : "") +
+                    ". The UNet shapes (V, A, ring, wrap) follow the UNet's middle, which a transformer does not have. The text encoder keeps its value.";
+            }
+            const curveOn = CURVES.findIndex(([, c]) => {
+                const v = curveValues(c, names, fam, vals);
+                return item.lbw && v.every((x, i) => Math.abs(x - vals[i]) < 1e-9);
+            });
+            curveSel.value = curveOn >= 0 ? String(curveOn) : "";
+            curveSel.addEventListener("change", () => {
+                if (curveSel.value === "") return;
+                const next = curveValues(CURVES[Number(curveSel.value)][1], names, fam, vals);
+                item.lbw = isNeutral(next) ? null : next;
+                item._fam = fam;
+                this.change();
+            });
+            presets.append(curveSel);
             box.append(presets);
 
             const set = (idxs, v) => {

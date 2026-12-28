@@ -74,11 +74,12 @@ def inputs_from_state(state, bake=True):
 
 def run(body):
     """Body: {state, method, rank, energy, density, sign_vote, average, seed,
-    dtype, name, folder, overwrite, bake, device}. Returns a summary dict."""
+    dtype, name, folder, overwrite, bake, metadata, device}. Returns a summary dict."""
     state = tags.parse_state(__import__("json").dumps(body.get("state") or {}))
     method = body.get("method") if body.get("method") in METHODS else "concat"
     dtype = body.get("dtype") if body.get("dtype") in DTYPES else "fp16"
     bake = bool(body.get("bake", True))
+    meta_mode = body.get("metadata") if body.get("metadata") in merge.META_MODES else "new"
     rank = int(body["rank"]) if str(body.get("rank") or "").strip().isdigit() and int(body["rank"]) > 0 else None
     energy = _float(body, "energy", 0, 0, 100) / 100.0 or None
     if method == "concat":
@@ -130,12 +131,13 @@ def run(body):
         progress.update(stage="Saving")
         recipe = {
             "method": method, "rank": rank, "energy": energy, "density": density if method in ("ties", "dare") else None,
-            "baked": bake, "split": state["split"],
+            "baked": bake, "split": state["split"], "metadata": meta_mode,
             "loras": [{"name": i["name"], "file": os.path.basename(i["path"]), "te": i["te"], "unet": i["unet"],
                        "lbw": i["lbw"]} for i in inputs],
         }
         os.makedirs(folder, exist_ok=True)
-        size = merge.save(tensors, path, dtype, merge.build_metadata(metas, recipe, stats["ranks"], name))
+        size = merge.save(tensors, path, dtype, merge.build_metadata(
+            metas, recipe, stats["ranks"], name, meta_mode, dtype, inputs))
         catalog.invalidate()
         kept = stats["kept"]
         return {
