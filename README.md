@@ -106,6 +106,13 @@ The editor opens on the loaded model's layout and offers presets:
 | Style only (OUT01) | SDXL: the block where the B-LoRA paper found style |
 | Content only (OUT00) | SDXL: the block where B-LoRA found the subject's content |
 | Style + content | SDXL: OUT00 and OUT01 |
+| Without style (no OUT01) | SDXL: everything but the style block |
+| Without content (no OUT00) | SDXL: everything but the content block |
+| Composition + content | SDXL: input, middle and OUT00 (layout, pose, subject; not the LoRA's style) |
+| Composition + style | SDXL: input, middle and OUT01 (layout and look; not its subject) |
+| Without fine detail (no OUT02-OUT05) | SDXL: drops the last output blocks |
+| Fine detail only (OUT02-OUT05) | SDXL: only the last output blocks (texture, small detail) |
+| Composition / Detail & style, no text encoder | The same as Composition / Detail & style with TE at 0 |
 
 The last three come from research on LoRAs trained for that split
 ([B-LoRA](https://b-lora.github.io/B-LoRA/), Frenkel et al., 2024); with an
@@ -125,8 +132,13 @@ names them by the part of the model they sit in:
 
 The editor groups them, with an **all** box per group, and offers presets: No
 text encoder, Early / Middle / Late third, Skip late blocks, and for Flux /
-Chroma Double or Single blocks only. These are **experimental**: unlike SDXL
-there is no settled map yet of what each transformer block does, so compare.
+Chroma Double or Single blocks only. For Flux / Chroma there are also Content
+only (S00-S09), Style only (S12-S37), Without style and Without content, from
+[SplitFlux](https://github.com/yangyt46/SplitFlux) (CVPR 2026), which found the
+subject's content in the early single blocks and style in the later ones; like
+B-LoRA's SDXL blocks they are strongest with LoRAs trained for them. The rest
+are **experimental**: unlike SDXL there is no settled map yet of what each
+transformer block does, so compare.
 
 In the prompt a transformer LoRA is written with short `NAME*VALUE` entries
 instead of 58 numbers; blocks not named stay at 1:
@@ -152,6 +164,19 @@ In the prompt an SD 1.x / SDXL block-weighted LoRA is written as
 the WebUI's own LoRA loader, so this also works when typed by hand, and a
 preset name works there too (`lbw=No text encoder`).
 
+### Curve and your own presets
+
+Under the presets a **curve** shows the block weights (the text encoder stays in
+its cell). Drag a point to set it, or drag across the points to draw a curve;
+steps of 0.05, hold Shift for 0.01. Hovering a preset draws it dashed over the
+curve before you pick it.
+
+**+ Save as preset** keeps the current block weights under a name of your own,
+for the layout shown (one name can hold an SDXL and a Flux version, say). Your
+presets show as dashed chips with a × to delete them, and work in the prompt
+like the built-in ones (`lbw=My preset`). They are kept in `user_presets.json`
+in the extension folder, which updates leave alone.
+
 ### Preset weights (curves)
 
 Next to the presets, **Preset weights…** offers SuperMerger's curve presets
@@ -163,7 +188,8 @@ curves that only rise or fall (SMOOTHSTEP, COSINE, FLAT, OUT07 / OUT12 and their
 reverses) are listed first, as early → late, and run from the first block to
 the last of each block group (Flux / Chroma: double blocks, then single blocks).
 The V, A, ring and wrap shapes stay available as "UNet shapes", approximate on
-transformers. The text encoder keeps its value. The values land in the cells,
+transformers. IN07, IN12 and IN12_5, the mirror of OUT07 / OUT12 / OUT12_5
+(input side on), are added to SuperMerger's set. The text encoder keeps its value. The values land in the cells,
 so they can be edited afterwards.
 
 ## Merge & export
@@ -242,6 +268,7 @@ lib_loramixer/hook.py      block weights inside the WebUI's LoRA loader
 lib_loramixer/catalog.py   the LoRA list, read through the WebUI's own LoRA page
 lib_loramixer/merge.py     merging / resizing LoRA files (no WebUI imports)
 lib_loramixer/export.py    Merge & export: mixer rows to merge inputs, saving
+lib_loramixer/user_presets.py  block-weight presets you save (user_presets.json)
 javascript/lora_mixer.js   the list, picker, block editor and floating window
 style.css
 ```

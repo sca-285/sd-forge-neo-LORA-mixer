@@ -125,7 +125,8 @@
         }, 4000);
     }
 
-    // Curve presets of SuperMerger's "Preset Weights" (mbwpresets_master.txt), its 25
+    // Curve presets of SuperMerger's "Preset Weights" (mbwpresets_master.txt), plus
+    // IN07 / IN12 / IN12_5, the mirror of its OUT ones. Its 25
     // UNet values (IN00-IN11, M00, OUT00-OUT11); its BASE value is left out. They are
     // drawn over any layout by relative depth: SD 1.x exactly, SDXL's IN00-IN08 /
     // OUT00-OUT08 spread over the same curve, a transformer's blocks in order from
@@ -140,6 +141,9 @@
         ["WRAP14", [1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1]],
         ["WRAP16", [1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1]],
         ["MID12_50", [0,0,0,0,0,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0,0,0,0,0,0]],
+        ["IN07", [1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],
+        ["IN12", [1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0]],
+        ["IN12_5", [1,1,1,1,1,1,1,1,1,1,1,1,0.5,0,0,0,0,0,0,0,0,0,0,0,0]],
         ["OUT07", [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1]],
         ["OUT12", [0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1]],
         ["OUT12_5", [0,0,0,0,0,0,0,0,0,0,0,0,0.5,1,1,1,1,1,1,1,1,1,1,1,1]],
@@ -215,6 +219,121 @@
             if (curve[i] > curve[i - 1] + 1e-9) down = false;
         }
         return up || down;
+    }
+
+    // A curve of the block weights (Detail Daemon style). Drag a point, or drag
+    // across the points to draw a curve; hovering a preset shows it dashed.
+    // The text encoder (BASE) is left to its cell.
+    function weightGraph(names, vals, commit) {
+        const W = 1000, H = 160, L = 4, R = 4, T = 12, B = 12;
+        const idx = names.map((_n, i) => i).filter((i) => names[i] !== "BASE");
+        const node = el("div", "lrm-graph");
+        const NS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        svg.setAttribute("preserveAspectRatio", "none");
+        const axis = el("div", "lrm-graph-axis");
+        const labels = el("div", "lrm-graph-labels");
+        const readout = el("div", "lrm-graph-readout");
+        node.append(axis, svg, labels, readout);
+        let live = vals.slice();
+        let ghostVals = null;
+        let lo = 0, hi = 1;
+        let drag = null;
+        const range = () => {
+            if (drag) { lo = drag.lo; hi = drag.hi; return; }
+            const all = idx.map((i) => live[i]).concat(ghostVals ? idx.map((i) => ghostVals[i]) : []);
+            lo = Math.min(0, ...all);
+            hi = Math.max(1.2, ...all);
+        };
+        const x = (k) => L + (idx.length > 1 ? k / (idx.length - 1) : 0.5) * (W - L - R);
+        const y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+        const path = (v) => idx.map((i, k) => `${k && !cuts.includes(k) ? "L" : "M"}${x(k).toFixed(1)} ${y(v[i]).toFixed(1)}`).join(" ");
+        const mk = (tag, attrs) => {
+            const e = document.createElementNS(NS, tag);
+            for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+            return e;
+        };
+        // where the block groups change: IN | MID | OUT, double | single...
+        const groupOf = (n) => (n === "M00" ? "M" : n.replace(/\d+$/, ""));
+        const cuts = [];
+        idx.forEach((i, k) => { if (k && groupOf(names[i]) !== groupOf(names[idx[k - 1]])) cuts.push(k); });
+        const draw = () => {
+            range();
+            svg.textContent = "";
+            for (const v of [0, 1]) {
+                if (v < lo || v > hi) continue;
+                svg.append(mk("line", { x1: 0, x2: W, y1: y(v), y2: y(v), class: v ? "lrm-graph-one" : "lrm-graph-zero", "vector-effect": "non-scaling-stroke" }));
+            }
+            for (const k of cuts) {
+                const cx = (x(k - 1) + x(k)) / 2;
+                svg.append(mk("line", { x1: cx, x2: cx, y1: 0, y2: H, class: "lrm-graph-cut", "vector-effect": "non-scaling-stroke" }));
+            }
+            if (ghostVals) svg.append(mk("path", { d: path(ghostVals), class: "lrm-graph-ghost", "vector-effect": "non-scaling-stroke" }));
+            svg.append(mk("path", { d: path(live), class: "lrm-graph-line", "vector-effect": "non-scaling-stroke" }));
+            idx.forEach((i, k) => svg.append(mk("path", {
+                d: `M${x(k).toFixed(1)} ${y(live[i]).toFixed(1)}h0`, class: "lrm-graph-dot" + (Math.abs(live[i] - 1) > 1e-9 ? " lrm-graph-dot-changed" : ""),
+                "vector-effect": "non-scaling-stroke",
+            })));
+            axis.innerHTML = `<span style="top:${(y(hi) / H * 100).toFixed(1)}%">${round(hi)}</span>` +
+                (hi > 1.1 ? `<span style="top:${(y(1) / H * 100).toFixed(1)}%">1</span>` : "") +
+                (lo < 0 && hi > 0 ? `<span style="top:${(y(0) / H * 100).toFixed(1)}%">0</span>` : "") +
+                `<span style="top:${(y(lo) / H * 100).toFixed(1)}%">${round(lo)}</span>`;
+        };
+        // group names under the curve
+        const starts = [0].concat(cuts);
+        starts.forEach((k0, gi) => {
+            const k1 = (starts[gi + 1] || idx.length) - 1;
+            const n = names[idx[k0]];
+            const g = groupOf(n);
+            const span = el("span", "", escapeHtml(g === "M" ? "MID" : k0 === k1 ? n : `${n}–${names[idx[k1]]}`));
+            span.style.left = (((x(k0) + x(k1)) / 2) / W * 100).toFixed(2) + "%";
+            labels.append(span);
+        });
+        const at = (e) => {
+            const r = svg.getBoundingClientRect();
+            const px = (e.clientX - r.left) / r.width * W, py = (e.clientY - r.top) / r.height * H;
+            let k = Math.round((px - L) / (W - L - R) * (idx.length - 1));
+            k = Math.max(0, Math.min(idx.length - 1, k));
+            const v = hi - (py - T) / (H - T - B) * (hi - lo);
+            return { k, v };
+        };
+        const show = (k) => { readout.textContent = `${names[idx[k]]}  ${live[idx[k]]}`; };
+        svg.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            svg.setPointerCapture(e.pointerId);
+            drag = { lo, hi };
+            move(e);
+        });
+        const move = (e) => {
+            const { k, v } = at(e);
+            if (drag) {
+                // the scale stays put while dragging; snap to 0.05
+                const step = e.shiftKey ? 0.01 : 0.05;
+                live[idx[k]] = round(Math.max(drag.lo, Math.min(drag.hi, Math.round(v / step) * step)));
+                draw();
+            }
+            show(k);
+        };
+        svg.addEventListener("pointermove", move);
+        const end = () => {
+            if (!drag) return;
+            drag = null;
+            if (live.some((v, i) => Math.abs(v - vals[i]) > 1e-9)) commit(live.slice());
+        };
+        svg.addEventListener("pointerup", end);
+        svg.addEventListener("pointercancel", end);
+        svg.addEventListener("pointerleave", () => { if (!drag) readout.textContent = ""; });
+        node.title = "Drag a point, or drag across the points to draw a curve. Steps of 0.05; hold Shift for 0.01.";
+        draw();
+        return {
+            node,
+            ghost(v) {
+                ghostVals = v && v.length === names.length ? v : null;
+                draw();
+            },
+        };
     }
 
     function isNeutral(values) {
@@ -1206,6 +1325,11 @@
             if (!fams.includes(fam)) fams.push(fam);
             const names = blockInfo.layouts[fam] || [];
             const vals = item.lbw && familyOf(item.lbw) === fam ? item.lbw.slice() : names.map(() => 1);
+            const graph = weightGraph(names, vals, (next) => {
+                item.lbw = isNeutral(next) ? null : next;
+                item._fam = fam;
+                this.change();
+            });
 
             const head = el("div", "lrm-blocks-head");
             const famSel = el("span", "lrm-seg");
@@ -1235,14 +1359,24 @@
             for (const p of blockInfo.presets) {
                 if (!p.values[fam]) continue;
                 const on = current === p.name || (!item.lbw && p.name === "All");
-                const chip = el("button", "lrm-chip" + (on ? " lrm-chip-on" : ""), escapeHtml(p.name));
+                const mine = (blockInfo.user_presets || []).includes(p.name);
+                const chip = el("button", "lrm-chip" + (on ? " lrm-chip-on" : "") + (mine ? " lrm-chip-user" : ""), escapeHtml(p.name));
                 chip.type = "button";
                 chip.title = p.about;
-                chip.addEventListener("click", () => {
+                chip.addEventListener("click", (e) => {
+                    if (e.target.closest(".lrm-chip-del")) return;
                     item.lbw = isNeutral(p.values[fam]) ? null : p.values[fam].slice();
                     item._fam = fam;
                     this.change();
                 });
+                chip.addEventListener("mouseenter", () => graph.ghost(p.values[fam]));
+                chip.addEventListener("mouseleave", () => graph.ghost(null));
+                if (mine) {
+                    const del = el("span", "lrm-chip-del", "×");
+                    del.title = `Delete your preset "${p.name}" for this layout`;
+                    del.addEventListener("click", () => this.editPreset({ action: "delete", name: p.name, family: fam }));
+                    chip.append(del);
+                }
                 presets.append(chip);
             }
             const curveSel = el("select", "lrm-select lrm-curve");
@@ -1274,6 +1408,27 @@
                 this.change();
             });
             presets.append(curveSel);
+            const saveBtn = el("button", "lrm-chip lrm-chip-save", "+ Save as preset");
+            saveBtn.type = "button";
+            saveBtn.title = "Save these block weights as a preset of your own, for this layout. It is kept in user_presets.json and works in the prompt too (lbw=Name).";
+            const saveRow = el("span", "lrm-preset-save");
+            saveRow.hidden = true;
+            const saveName = el("input", "lrm-text lrm-preset-name");
+            saveName.type = "text";
+            saveName.placeholder = "Preset name";
+            saveName.maxLength = 60;
+            const saveOk = el("button", "lrm-btn lrm-reset", "Save");
+            saveOk.type = "button";
+            const saveMsg = el("span", "lrm-note lrm-preset-msg");
+            saveRow.append(saveName, saveOk, saveMsg);
+            saveBtn.addEventListener("click", () => {
+                saveRow.hidden = !saveRow.hidden;
+                if (!saveRow.hidden) saveName.focus();
+            });
+            const doSave = () => this.editPreset({ action: "save", name: saveName.value, family: fam, values: vals }, saveMsg);
+            saveOk.addEventListener("click", doSave);
+            saveName.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doSave(); } });
+            presets.append(saveBtn, saveRow);
             box.append(presets);
 
             const set = (idxs, v) => {
@@ -1338,8 +1493,21 @@
                     grid.append(sec);
                 }
             }
-            box.append(grid);
+            box.append(graph.node, grid);
             return box;
+        }
+
+        editPreset(body, msg) {
+            fetch("./lora-mixer/presets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+                .then((r) => r.json())
+                .then((d) => {
+                    if (!d || !d.ok) {
+                        if (msg) msg.textContent = (d && d.error) || "Not saved.";
+                        return;
+                    }
+                    loadBlockInfo().then(() => Object.values(stacks).forEach((st) => st.render()));
+                })
+                .catch((e) => { if (msg) msg.textContent = "Not saved: " + e; });
         }
 
         promptBox() {

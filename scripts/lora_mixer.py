@@ -22,7 +22,7 @@ EXTENSION_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if EXTENSION_ROOT not in sys.path:
     sys.path.insert(0, EXTENSION_ROOT)
 
-from lib_loramixer import blocks, catalog, export, hook, tags  # noqa: E402
+from lib_loramixer import blocks, catalog, export, hook, tags, user_presets  # noqa: E402
 
 INFOTEXT_KEY = "LoRA Mixer"           # written with the image: how many tags the mixer added
 
@@ -60,8 +60,21 @@ def on_app_started(_demo, app):
             "labels": blocks.labels(),
             "groups": blocks.GROUP_LABELS,
             "presets": [{"name": n, "about": a, "values": v} for n, a, v in blocks.presets()],
+            "user_presets": blocks.user_preset_names(),
             "note": hook.unsupported_note(),
         }
+
+    def presets_edit(body: dict = Body(...)):
+        """Save or delete one of the user's block-weight presets."""
+        try:
+            if body.get("action") == "delete":
+                user_presets.delete(body.get("name"), body.get("family"))
+                return {"ok": True}
+            name = user_presets.save(body.get("name"), body.get("family"), body.get("values") or [],
+                                     blocks.builtin_names(), blocks.layouts())
+            return {"ok": True, "name": name}
+        except user_presets.PresetError as e:
+            return {"ok": False, "error": str(e)}
 
     def family():
         return {"family": hook.current_family()}
@@ -102,6 +115,7 @@ def on_app_started(_demo, app):
     app.add_api_route("/lora-mixer/convert", convert, methods=["POST"])
     app.add_api_route("/lora-mixer/blocks", block_info, methods=["GET"])
     app.add_api_route("/lora-mixer/family", family, methods=["GET"])
+    app.add_api_route("/lora-mixer/presets", presets_edit, methods=["POST"])
     hook.install()
     catalog.warm_up()
 

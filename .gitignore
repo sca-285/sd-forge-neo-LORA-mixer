@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 cache/
+user_presets.json
+user_presets.json.part

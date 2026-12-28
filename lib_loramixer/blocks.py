@@ -79,6 +79,28 @@ PRESETS = [
      {"sdxl": _vec("sdxl", {"OUT00"})}),
     ("Style + content", "OUT00 and OUT01 only: the subject and its look, without the rest of the LoRA.",
      {"sdxl": _vec("sdxl", {"OUT00", "OUT01"})}),
+    ("Without style (no OUT01)", "Everything but the B-LoRA style block: the LoRA's subject and shapes "
+     "without its look, for pairing with another LoRA's style.",
+     {"sdxl": _all_but("sdxl", {"OUT01"})}),
+    ("Without content (no OUT00)", "Everything but the B-LoRA content block: the LoRA's look and layout "
+     "without its subject.",
+     {"sdxl": _all_but("sdxl", {"OUT00"})}),
+    ("Composition + content", "Input and middle blocks with OUT00: layout, pose and the subject, "
+     "without the LoRA's rendering style.",
+     {"sdxl": _vec("sdxl", {"BASE", "M00", "OUT00"} | _IN["sdxl"])}),
+    ("Composition + style", "Input and middle blocks with OUT01: layout and the LoRA's look, "
+     "without its subject.",
+     {"sdxl": _vec("sdxl", {"BASE", "M00", "OUT01"} | _IN["sdxl"])}),
+    ("Without fine detail (no OUT02-OUT05)", "Drops the last output blocks (fine texture, noise, small "
+     "detail); keeps composition, content and style.",
+     {"sdxl": _all_but("sdxl", {"OUT02", "OUT03", "OUT04", "OUT05"})}),
+    ("Fine detail only (OUT02-OUT05)", "Only the last output blocks: texture and small detail, "
+     "with your own composition, subject and style.",
+     {"sdxl": _vec("sdxl", {"OUT02", "OUT03", "OUT04", "OUT05"})}),
+    ("Composition, no text encoder", "Input and middle blocks only, the text encoder left alone.",
+     {f: _vec(f, {"M00"} | _IN[f]) for f in LAYOUTS}),
+    ("Detail & style, no text encoder", "Output blocks only, the text encoder left alone.",
+     {f: _vec(f, _OUT[f]) for f in LAYOUTS}),
 ]
 # ------------------------------------------------- transformer (DiT) layouts
 
@@ -182,6 +204,23 @@ def _dit_presets(family, names):
             ("Single blocks only", "Experimental. Flux / Chroma single-stream blocks, the later part of the "
              "model.", only({n for n in names if n.startswith("S")})),
         ]
+        singles = [n for n in names if n.startswith("S")]
+        if len(singles) == 38:
+            # SplitFlux (CVPR 2026): in Flux the early single-stream blocks hold the
+            # content, the later ones the style (S00-S09 and S12-S37 in its code).
+            content = set(singles[:10])
+            style = set(singles[12:])
+            out += [
+                ("Content only (S00-S09)", "Flux / Chroma: the early single blocks, where SplitFlux found the "
+                 "subject's content. Strongest with LoRAs trained for it; an approximation with ordinary LoRAs.",
+                 only(content)),
+                ("Style only (S12-S37)", "Flux / Chroma: the later single blocks, where SplitFlux found style. "
+                 "Strongest with LoRAs trained for it; an approximation with ordinary LoRAs.", only(style)),
+                ("Without style (no S12-S37)", "Flux / Chroma: everything but SplitFlux's style blocks: the "
+                 "LoRA's subject without its look.", [0.0 if n in style else 1.0 for n in names]),
+                ("Without content (no S00-S09)", "Flux / Chroma: everything but SplitFlux's content blocks: the "
+                 "LoRA's look without its subject.", [0.0 if n in content else 1.0 for n in names]),
+            ]
     return out
 
 
@@ -195,7 +234,28 @@ def presets():
                 merged[name] = (name, about, {})
                 order.append(name)
             merged[name][2][fam] = values
+    from . import user_presets      # the user's own, after the built-in ones
+    builtin = {n.lower() for n in merged}
+    for p in user_presets.load():
+        if p["name"].lower() in builtin:
+            continue                 # a built-in name: the built-in wins
+        if p["name"] not in merged:
+            merged[p["name"]] = (p["name"], "Your preset.", {})
+            order.append(p["name"])
+        merged[p["name"]][2][p["family"]] = p["values"]
     return [merged[n] for n in order]
+
+
+def builtin_names():
+    names = {p[0] for p in PRESETS}
+    for fam, info in _DYNAMIC.items():
+        names.update(p[0] for p in _dit_presets(fam, info["names"]))
+    return names
+
+
+def user_preset_names():
+    from . import user_presets
+    return sorted({p["name"] for p in user_presets.load()})
 
 
 def preset_by_name(name):

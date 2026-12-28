@@ -441,3 +441,27 @@
 .lrm-root .lrm-export-run:disabled { opacity: 0.5; cursor: default; }
 .lrm-export-status { flex: 1 1 260px; }
 .lrm-export-status.lrm-export-error { color: var(--error-text-color, #e5484d); }
+
+/* ---- block weight curve */
+.lrm-graph { position: relative; height: 150px; margin: 4px 0 22px; padding-left: 30px; touch-action: none; }
+.lrm-graph svg { display: block; width: 100%; height: 100%; overflow: visible; cursor: crosshair;
+    border: 1px solid var(--lrm-border); border-radius: 6px; background: var(--lrm-bg2, transparent); }
+.lrm-graph-line { fill: none; stroke: var(--lrm-accent); stroke-width: 2; }
+.lrm-graph-ghost { fill: none; stroke: var(--lrm-sub); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.lrm-graph-dot { stroke: var(--lrm-sub); stroke-width: 7; stroke-linecap: round; }
+.lrm-graph-dot.lrm-graph-dot-changed { stroke: var(--lrm-accent); }
+.lrm-graph-one { stroke: var(--lrm-border); stroke-width: 1; stroke-dasharray: 3 3; }
+.lrm-graph-zero { stroke: var(--lrm-border); stroke-width: 1; }
+.lrm-graph-cut { stroke: var(--lrm-border); stroke-width: 1; }
+.lrm-graph-axis { position: absolute; left: 0; top: 0; bottom: 0; width: 28px; pointer-events: none; }
+.lrm-graph-axis span { position: absolute; right: 4px; transform: translateY(-50%); font-size: 10px; color: var(--lrm-sub); }
+.lrm-graph-labels { position: absolute; left: 30px; right: 0; bottom: -18px; height: 16px; pointer-events: none; }
+.lrm-graph-labels span { position: absolute; transform: translateX(-50%); font-size: 10px; color: var(--lrm-sub); white-space: nowrap; }
+.lrm-graph-readout { position: absolute; right: 8px; top: 4px; font-size: 11px; color: var(--lrm-accent); pointer-events: none; font-variant-numeric: tabular-nums; }
+.lrm-root .lrm-chip.lrm-chip-user { border-style: dashed; }
+.lrm-chip-del { margin-left: 6px; opacity: 0.6; }
+.lrm-chip-del:hover { opacity: 1; color: var(--error-text-color, #e5484d); }
+.lrm-root .lrm-chip.lrm-chip-save { opacity: 0.8; }
+.lrm-preset-save { display: inline-flex; align-items: center; gap: 6px; }
+.lrm-preset-save[hidden] { display: none; }
+.lrm-root .lrm-text.lrm-preset-name { min-width: 160px; height: 28px; }
