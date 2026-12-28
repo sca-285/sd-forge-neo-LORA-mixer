@@ -43,7 +43,7 @@
     }
 
     function iconButton(icon, title, cls) {
-        const b = el("button", "ls-btn" + (cls ? " " + cls : ""), ICON[icon]);
+        const b = el("button", "lrm-btn" + (cls ? " " + cls : ""), ICON[icon]);
         b.type = "button";
         b.title = title;
         b.setAttribute("aria-label", title);
@@ -253,7 +253,7 @@
     class Picker {
         constructor(stack) {
             this.stack = stack;
-            this.node = el("div", "ls-picker");
+            this.node = el("div", "lrm-picker");
             this.node.hidden = true;
             this.hits = [];
             this.words = [];
@@ -265,10 +265,10 @@
             this.onPick = null;
             this.multi = false;
 
-            this.search = el("input", "ls-search");
+            this.search = el("input", "lrm-search");
             this.search.type = "search";
             this.search.placeholder = "Search name, folder, trigger word…";
-            this.viewBtn = iconButton(prefs.view === "grid" ? "list" : "grid", "Grid / list view", "ls-view");
+            this.viewBtn = iconButton(prefs.view === "grid" ? "list" : "grid", "Grid / list view", "lrm-view");
             this.viewBtn.addEventListener("click", () => {
                 prefs.view = prefs.view === "grid" ? "list" : "grid";
                 saveJSON(PREFS_KEY, { sort: prefs.sort, view: prefs.view });
@@ -283,13 +283,13 @@
                 this.status.textContent = "Scanning…";
                 loadCatalog(true).then(() => { this.fillFolders(); this.filter(); this.stack.render(); });
             });
-            const top = el("div", "ls-picker-top");
+            const top = el("div", "lrm-picker-top");
             top.append(this.search, this.viewBtn, refresh);
 
-            const filters = el("div", "ls-picker-filters");
-            this.scope = el("span", "ls-seg");
+            const filters = el("div", "lrm-picker-filters");
+            this.scope = el("span", "lrm-seg");
             for (const [id, label, title] of [["all", "All", "Every LoRA"], ["fav", "★", "Favorites (click ☆ on a LoRA)"], ["recent", "Recent", "Recently added"]]) {
-                const b = el("button", "ls-seg-btn", label);
+                const b = el("button", "lrm-seg-btn", label);
                 b.type = "button";
                 b.title = title;
                 b.dataset.scope = id;
@@ -301,14 +301,14 @@
                 });
                 this.scope.append(b);
             }
-            this.folderSel = el("select", "ls-select ls-folder");
+            this.folderSel = el("select", "lrm-select lrm-folder");
             this.folderSel.title = "Folder";
             this.folderSel.addEventListener("change", () => {
                 prefs.folder = this.folderSel.value;
                 saveJSON(PREFS_KEY, { sort: prefs.sort, view: prefs.view });
                 this.filter();
             });
-            this.sortSel = el("select", "ls-select ls-sort");
+            this.sortSel = el("select", "lrm-select lrm-sort");
             this.sortSel.title = "Order (search results put the best matches first)";
             for (const [v, label] of [["folder", "Folder"], ["name", "Name"], ["newest", "Newest"]]) {
                 const o = el("option", "", label);
@@ -323,12 +323,12 @@
             });
             filters.append(this.scope, this.folderSel, this.sortSel);
 
-            this.list = el("div", "ls-picker-list");
-            this.spacer = el("div", "ls-picker-spacer");
-            this.win = el("div", "ls-picker-window");
+            this.list = el("div", "lrm-picker-list");
+            this.spacer = el("div", "lrm-picker-spacer");
+            this.win = el("div", "lrm-picker-window");
             this.spacer.append(this.win);
             this.list.append(this.spacer);
-            this.status = el("div", "ls-picker-status");
+            this.status = el("div", "lrm-picker-status");
             this.node.append(top, filters, this.list, this.status);
 
             this.search.addEventListener("input", () => {
@@ -341,10 +341,10 @@
                 this.frame = requestAnimationFrame(() => { this.frame = null; this.paint(); });
             });
             this.win.addEventListener("click", (e) => {
-                const row = e.target.closest(".ls-pick");
+                const row = e.target.closest(".lrm-pick");
                 if (!row) return;
                 const c = this.hits[Number(row.dataset.i)];
-                if (e.target.closest(".ls-star")) {
+                if (e.target.closest(".lrm-star")) {
                     toggleFavorite(c._tag);
                     if (prefs.scope === "fav") this.filter(true);
                     else this.paint(true);
@@ -353,12 +353,12 @@
                 this.pick(c, e.shiftKey || e.ctrlKey || e.metaKey);
             });
             this.win.addEventListener("mousemove", (e) => {
-                const row = e.target.closest(".ls-pick");
+                const row = e.target.closest(".lrm-pick");
                 if (row) this.setActive(Number(row.dataset.i), false);
             });
             new ResizeObserver(() => { if (!this.node.hidden) this.paint(); }).observe(this.list);
             document.addEventListener("mousedown", (e) => {
-                if (!this.node.hidden && !this.node.contains(e.target) && !e.target.closest(".ls-open-picker")) this.close();
+                if (!this.node.hidden && !this.node.contains(e.target) && !e.target.closest(".lrm-open-picker")) this.close();
             });
         }
 
@@ -410,7 +410,7 @@
 
         filter(keepPlace) {
             if (!catalog) return;
-            for (const b of this.scope.children) b.classList.toggle("ls-active", b.dataset.scope === prefs.scope);
+            for (const b of this.scope.children) b.classList.toggle("lrm-active", b.dataset.scope === prefs.scope);
             const q = norm(this.search.value.trim());
             const words = q.split(/\s+/).filter(Boolean);
             const whole = words.join(" ");
@@ -459,12 +459,12 @@
             this.rowH = grid ? TILE_H : ROW_H;
             const rows = Math.ceil(n / this.cols);
             this.spacer.style.height = rows * this.rowH + "px";
-            this.win.classList.toggle("ls-grid-view", grid);
+            this.win.classList.toggle("lrm-grid-view", grid);
             this.win.style.gridTemplateColumns = grid ? `repeat(${this.cols}, minmax(0, 1fr))` : "";
             if (!n) {
                 this.painted = "";
                 this.win.style.transform = "";
-                this.win.innerHTML = `<div class="ls-empty">${!catalog ? "Loading…"
+                this.win.innerHTML = `<div class="lrm-empty">${!catalog ? "Loading…"
                     : !catalog.length ? "No LoRAs found."
                         : prefs.scope === "fav" && !favorites.size ? "No favorites yet: click ☆ on a LoRA."
                             : prefs.scope === "recent" && !recent.length ? "Nothing added yet."
@@ -481,14 +481,14 @@
             let html = "";
             for (let i = first * this.cols; i < Math.min(n, last * this.cols); i++) {
                 const c = this.hits[i];
-                const cls = "ls-pick" + (this.used.has(c._tag) ? " ls-used" : "") + (i === this.active ? " ls-active" : "");
+                const cls = "lrm-pick" + (this.used.has(c._tag) ? " lrm-used" : "") + (i === this.active ? " lrm-active" : "");
                 const sub = [c.folder, c.sd].filter(Boolean).join("  ·  ");
                 const fav = favorites.has(c._tag);
                 html += `<div class="${cls}" data-i="${i}" title="${escapeHtml(c.tag + (c.hash ? "  ·  " + c.hash : "") + (c.folder ? "\n" + c.folder : ""))}">` +
-                    `<span class="ls-thumb">${c.preview ? `<img loading="lazy" decoding="async" src="${escapeHtml(c.preview)}" alt="">` : ""}</span>` +
-                    `<span class="ls-pick-text"><span class="ls-pick-name">${highlight(c.name, c._n, this.words)}</span>` +
-                    (sub ? `<span class="ls-pick-sub">${escapeHtml(sub)}</span>` : "") + "</span>" +
-                    `<span class="ls-star${fav ? " ls-fav" : ""}" title="${fav ? "Remove from favorites" : "Add to favorites"}">${fav ? "★" : "☆"}</span></div>`;
+                    `<span class="lrm-thumb">${c.preview ? `<img loading="lazy" decoding="async" src="${escapeHtml(c.preview)}" alt="">` : ""}</span>` +
+                    `<span class="lrm-pick-text"><span class="lrm-pick-name">${highlight(c.name, c._n, this.words)}</span>` +
+                    (sub ? `<span class="lrm-pick-sub">${escapeHtml(sub)}</span>` : "") + "</span>" +
+                    `<span class="lrm-star${fav ? " lrm-fav" : ""}" title="${fav ? "Remove from favorites" : "Add to favorites"}">${fav ? "★" : "☆"}</span></div>`;
             }
             this.win.innerHTML = html;
         }
@@ -498,11 +498,11 @@
             if (!n) return;
             i = Math.max(0, Math.min(n - 1, i));
             if (i !== this.active) {
-                const old = this.win.querySelector(`.ls-pick[data-i="${this.active}"]`);
-                if (old) old.classList.remove("ls-active");
+                const old = this.win.querySelector(`.lrm-pick[data-i="${this.active}"]`);
+                if (old) old.classList.remove("lrm-active");
                 this.active = i;
-                const now = this.win.querySelector(`.ls-pick[data-i="${i}"]`);
-                if (now) now.classList.add("ls-active");
+                const now = this.win.querySelector(`.lrm-pick[data-i="${i}"]`);
+                if (now) now.classList.add("lrm-active");
             }
             if (!scroll) return;
             const y = Math.floor(i / this.cols) * this.rowH;
@@ -563,7 +563,7 @@
             this.stack = stack;
             this.prefs = Object.assign({ method: "concat", rank: 64, energy: 0, density: 90, sign: false, average: false,
                 seed: 0, dtype: "fp16", folder: "", bake: true }, loadJSON(EXPORT_KEY, {}));
-            this.node = el("div", "ls-export");
+            this.node = el("div", "lrm-export");
             this.node.hidden = true;
             this.build();
         }
@@ -575,7 +575,7 @@
 
         toggle() {
             this.node.hidden = !this.node.hidden;
-            this.stack.exportBtn.classList.toggle("ls-active", !this.node.hidden);
+            this.stack.exportBtn.classList.toggle("lrm-active", !this.node.hidden);
             if (!this.node.hidden) {
                 if (!this.nameTouched) this.nameInput.value = this.suggestName();
                 this.refresh();
@@ -598,14 +598,14 @@
         }
 
         field(label, input, hint) {
-            const f = el("label", "ls-field");
-            f.append(el("span", "ls-field-label", label), input);
+            const f = el("label", "lrm-field");
+            f.append(el("span", "lrm-field-label", label), input);
             if (hint) f.title = hint;
             return f;
         }
 
         number(key, min, max, step) {
-            const i = el("input", "ls-num ls-num-wide");
+            const i = el("input", "lrm-num lrm-num-wide");
             i.type = "number"; i.min = min; i.max = max; i.step = step || 1;
             i.value = this.prefs[key];
             i.addEventListener("change", () => { this.prefs[key] = parseFloat(i.value) || 0; this.savePrefs(); this.refresh(); });
@@ -613,7 +613,7 @@
         }
 
         check(key, label, hint) {
-            const l = el("label", "ls-check");
+            const l = el("label", "lrm-check");
             const c = el("input"); c.type = "checkbox"; c.checked = !!this.prefs[key];
             c.addEventListener("change", () => { this.prefs[key] = c.checked; this.savePrefs(); this.refresh(); });
             l.append(c, el("span", "", label));
@@ -622,9 +622,9 @@
         }
 
         seg(key, options) {
-            const box = el("div", "ls-seg");
+            const box = el("div", "lrm-seg");
             box._buttons = options.map(([value, label, about]) => {
-                const b = el("button", "ls-btn ls-seg-btn", label);
+                const b = el("button", "lrm-btn lrm-seg-btn", label);
                 b.type = "button"; b.title = about || "";
                 b.addEventListener("click", () => { this.prefs[key] = value; this.savePrefs(); this.refresh(); });
                 b._value = value;
@@ -635,27 +635,27 @@
         }
 
         group(title, ...children) {
-            const g = el("div", "ls-group ls-export-group");
-            g.append(el("div", "ls-group-title", title));
-            const body = el("div", "ls-export-fields");
+            const g = el("div", "lrm-group lrm-export-group");
+            g.append(el("div", "lrm-group-title", title));
+            const body = el("div", "lrm-export-fields");
             body.append(...children);
             g.append(body);
             return g;
         }
 
         build() {
-            const head = el("div", "ls-blocks-head");
-            head.append(el("span", "ls-blocks-title", "Merge & export"), el("span", "ls-spacer"));
+            const head = el("div", "lrm-blocks-head");
+            head.append(el("span", "lrm-blocks-title", "Merge & export"), el("span", "lrm-spacer"));
             const close = iconButton("close", "Close");
             close.addEventListener("click", () => this.toggle());
             head.append(close);
 
-            this.source = el("div", "ls-note ls-export-source");
+            this.source = el("div", "lrm-note lrm-export-source");
             this.bake = this.check("bake", "Bake in the list's weights (weight, TE / UNet, block weights)",
                 "On: the file reproduces the list as it is now, to be used at weight 1. Off: every LoRA at 1, no block weights.");
 
             this.methodSeg = this.seg("method", METHODS);
-            this.methodAbout = el("div", "ls-note");
+            this.methodAbout = el("div", "lrm-note");
 
             this.rankIn = this.number("rank", 1, 1024);
             this.energyIn = this.number("energy", 0, 100, 0.5);
@@ -668,11 +668,11 @@
             this.signCheck = this.check("sign", "Sign vote", "Keep only the changes that agree with the sign most LoRAs push a weight to (TIES does this always).");
             this.avgCheck = this.check("average", "Average, not sum", "Off: changes add up, as LoRAs stack in the WebUI. On: averaged where several LoRAs change a weight (weaker).");
 
-            this.nameInput = el("input", "ls-text");
+            this.nameInput = el("input", "lrm-text");
             this.nameInput.type = "text";
             this.nameInput.placeholder = "file name";
             this.nameInput.addEventListener("input", () => { this.nameTouched = !!this.nameInput.value; });
-            this.folderInput = el("input", "ls-text");
+            this.folderInput = el("input", "lrm-text");
             this.folderInput.type = "text";
             this.folderInput.placeholder = "LoRA folder (top level)";
             this.folderInput.value = this.prefs.folder || "";
@@ -684,11 +684,11 @@
             this.overwrite = this.check("overwrite", "Overwrite", "Replace a file of the same name.");
             this.prefs.overwrite = false;
 
-            this.runBtn = el("button", "ls-btn ls-export-run", ICON.merge + "<span>Export</span>");
+            this.runBtn = el("button", "lrm-btn lrm-export-run", ICON.merge + "<span>Export</span>");
             this.runBtn.type = "button";
             this.runBtn.addEventListener("click", () => this.run());
-            this.status = el("div", "ls-note ls-export-status");
-            this.useBtn = el("button", "ls-btn ls-reset", "Use it in the list");
+            this.status = el("div", "lrm-note lrm-export-status");
+            this.useBtn = el("button", "lrm-btn lrm-reset", "Use it in the list");
             this.useBtn.type = "button";
             this.useBtn.hidden = true;
             this.useBtn.title = "Switch the merged LoRAs off and add the new file at weight 1";
@@ -698,7 +698,7 @@
             this.paramGroup = this.group("Rank", this.rankField, this.energyField, this.densityField, this.signCheck, this.avgCheck, this.seedField);
             const outGroup = this.group("Output", this.field("Name", this.nameInput), this.field("Folder", this.folderInput),
                 this.folderList, this.field("Precision", this.dtypeSeg), this.overwrite);
-            const foot = el("div", "ls-export-foot");
+            const foot = el("div", "lrm-export-foot");
             foot.append(this.runBtn, this.useBtn, this.status);
             const src = this.group("Source", this.source, this.bake);
             this.node.append(head, src, this.methodGroup, this.paramGroup, outGroup, foot);
@@ -716,7 +716,7 @@
                 : "No LoRA is on. Switch on the LoRAs to merge, or one LoRA to resize.";
             const m = this.prefs.method;
             for (const s of [this.methodSeg, this.dtypeSeg]) {
-                s._buttons.forEach((b) => b.classList.toggle("ls-active", b._value === this.prefs[s === this.methodSeg ? "method" : "dtype"]));
+                s._buttons.forEach((b) => b.classList.toggle("lrm-active", b._value === this.prefs[s === this.methodSeg ? "method" : "dtype"]));
             }
             this.methodAbout.textContent = (METHODS.find((x) => x[0] === m) || METHODS[0])[2];
             this.paramGroup.hidden = m === "concat";
@@ -758,10 +758,10 @@
                 .then((d) => {
                     if (!d || !d.ok) {
                         this.status.textContent = "Not saved: " + ((d && d.error) || "unknown error");
-                        this.status.classList.add("ls-export-error");
+                        this.status.classList.add("lrm-export-error");
                         return;
                     }
-                    this.status.classList.remove("ls-export-error");
+                    this.status.classList.remove("lrm-export-error");
                     const mb = (d.size / 1048576).toFixed(1);
                     const rank = d.rank_min === d.rank_max ? `rank ${d.rank_max}` : `rank ${d.rank_min}–${d.rank_max}`;
                     const parts = [`Saved ${d.name}.safetensors: ${d.modules} layers, ${rank}, ${mb} MB, ${d.seconds}s on ${d.device}.`];
@@ -805,7 +805,7 @@
             this.openTriggers = new Set();
             this.openBlocks = new Set();
             this.lastWritten = null;
-            this.root = el("div", "ls-root");
+            this.root = el("div", "lrm-root");
             this.build();
         }
 
@@ -849,17 +849,17 @@
 
         // --- UI
         build() {
-            const bar = el("div", "ls-bar");
-            this.addBtn = el("button", "ls-btn ls-add ls-open-picker", ICON.add + "<span>Add LoRA</span>");
+            const bar = el("div", "lrm-bar");
+            this.addBtn = el("button", "lrm-btn lrm-add lrm-open-picker", ICON.add + "<span>Add LoRA</span>");
             this.addBtn.type = "button";
             this.addBtn.addEventListener("click", () => this.picker.open((c) => this.add(c), true));
-            this.allBtn = iconButton("all", "Turn every LoRA on / off", "ls-all");
+            this.allBtn = iconButton("all", "Turn every LoRA on / off", "lrm-all");
             this.allBtn.addEventListener("click", () => {
                 const on = !this.items.every((i) => i.on);
                 this.items.forEach((i) => (i.on = on));
                 this.change();
             });
-            this.splitBtn = iconButton("split", "Separate weights for the UNet and the text encoder", "ls-split");
+            this.splitBtn = iconButton("split", "Separate weights for the UNet and the text encoder", "lrm-split");
             this.splitBtn.addEventListener("click", () => {
                 this.split = !this.split;
                 this.items.forEach((i) => {
@@ -867,11 +867,11 @@
                 });
                 this.change();
             });
-            this.count = el("span", "ls-count");
-            this.exportBtn = iconButton("merge", "Merge & export: save the LoRAs that are on as one LoRA file, or resize one", "ls-export-btn");
+            this.count = el("span", "lrm-count");
+            this.exportBtn = iconButton("merge", "Merge & export: save the LoRAs that are on as one LoRA file, or resize one", "lrm-export-btn");
             this.exportBtn.addEventListener("click", () => this.exporter.toggle());
-            bar.append(this.addBtn, this.count, el("span", "ls-spacer"), this.exportBtn, this.splitBtn, this.allBtn);
-            this.list = el("div", "ls-list");
+            bar.append(this.addBtn, this.count, el("span", "lrm-spacer"), this.exportBtn, this.splitBtn, this.allBtn);
+            this.list = el("div", "lrm-list");
             this.picker = new Picker(this);
             this.exporter = new ExportPanel(this);
             this.root.append(bar, this.picker.node, this.exporter.node, this.list);
@@ -885,11 +885,11 @@
         }
 
         weightControl(item, key, label) {
-            const box = el("span", "ls-weight");
-            if (label) box.append(el("span", "ls-wlabel", label));
+            const box = el("span", "lrm-weight");
+            if (label) box.append(el("span", "lrm-wlabel", label));
             const minus = iconButton("minus", `Lower ${label || "weight"} by ${STEP}`);
             const plus = iconButton("plus", `Raise ${label || "weight"} by ${STEP}`);
-            const input = el("input", "ls-num");
+            const input = el("input", "lrm-num");
             input.type = "number";
             input.step = String(STEP);
             input.value = String(item[key]);
@@ -910,16 +910,16 @@
             const shown = this.items.filter((i) => !i.out);
             const out = this.items.length - shown.length;
             this.count.textContent = shown.length ? `${shown.filter((i) => i.on).length} of ${shown.length} on` : "";
-            this.splitBtn.classList.toggle("ls-active", this.split);
+            this.splitBtn.classList.toggle("lrm-active", this.split);
             if (this.exporter) this.exporter.refresh();
-            this.allBtn.classList.toggle("ls-active", shown.length > 0 && shown.every((i) => i.on));
+            this.allBtn.classList.toggle("lrm-active", shown.length > 0 && shown.every((i) => i.on));
             this.list.innerHTML = "";
             if (out) {
-                this.list.append(el("div", "ls-note ls-out-note",
+                this.list.append(el("div", "lrm-note lrm-out-note",
                     `${out} LoRA${out > 1 ? "s are" : " is"} in the prompt while LoRA Mixer is off. Turn it on to bring ${out > 1 ? "them" : "it"} back here.`));
             }
             if (!shown.length) {
-                if (!out) this.list.append(el("div", "ls-empty", "No LoRAs yet. Use Add LoRA, click a LoRA in the sidebar, or paste parameters from an image while LoRA Mixer is on."));
+                if (!out) this.list.append(el("div", "lrm-empty", "No LoRAs yet. Use Add LoRA, click a LoRA in the sidebar, or paste parameters from an image while LoRA Mixer is on."));
                 return;
             }
             this.items.forEach((item, idx) => { if (!item.out) this.list.append(this.row(item, idx)); });
@@ -972,23 +972,23 @@
 
         row(item, idx) {
             const info = findLora(item.name);
-            const row = el("div", "ls-row" + (item.on ? "" : " ls-off"));
+            const row = el("div", "lrm-row" + (item.on ? "" : " lrm-off"));
             row.draggable = false;
             row.dataset.index = idx;
 
-            const grip = el("span", "ls-grip", ICON.grip);
+            const grip = el("span", "lrm-grip", ICON.grip);
             grip.title = "Drag to reorder";
             grip.addEventListener("mousedown", () => (row.draggable = true));
             row.addEventListener("dragstart", (e) => {
                 e.dataTransfer.setData("text/plain", String(idx));
-                row.classList.add("ls-dragging");
+                row.classList.add("lrm-dragging");
             });
-            row.addEventListener("dragend", () => { row.draggable = false; row.classList.remove("ls-dragging"); });
-            row.addEventListener("dragover", (e) => { e.preventDefault(); row.classList.add("ls-dropzone"); });
-            row.addEventListener("dragleave", () => row.classList.remove("ls-dropzone"));
+            row.addEventListener("dragend", () => { row.draggable = false; row.classList.remove("lrm-dragging"); });
+            row.addEventListener("dragover", (e) => { e.preventDefault(); row.classList.add("lrm-dropzone"); });
+            row.addEventListener("dragleave", () => row.classList.remove("lrm-dropzone"));
             row.addEventListener("drop", (e) => {
                 e.preventDefault();
-                row.classList.remove("ls-dropzone");
+                row.classList.remove("lrm-dropzone");
                 const from = parseInt(e.dataTransfer.getData("text/plain"), 10);
                 if (!Number.isInteger(from) || from === idx) return;
                 const [moved] = this.items.splice(from, 1);
@@ -996,15 +996,15 @@
                 this.change();
             });
 
-            const toggle = el("label", "ls-switch");
+            const toggle = el("label", "lrm-switch");
             const cb = el("input");
             cb.type = "checkbox";
             cb.checked = item.on;
             cb.title = item.on ? "On" : "Off";
             cb.addEventListener("change", () => { item.on = cb.checked; this.change(); });
-            toggle.append(cb, el("span", "ls-slider"));
+            toggle.append(cb, el("span", "lrm-slider"));
 
-            const thumb = el("span", "ls-thumb");
+            const thumb = el("span", "lrm-thumb");
             if (info && info.preview) {
                 const img = el("img");
                 img.loading = "lazy";
@@ -1012,25 +1012,25 @@
                 thumb.append(img);
             }
 
-            const name = el("button", "ls-name ls-open-picker");
+            const name = el("button", "lrm-name lrm-open-picker");
             name.type = "button";
             name.textContent = info ? info.name : item.name;
             name.title = (info ? "" : "Not found in the LoRA folders. ") + "Click to choose another LoRA";
-            if (catalog && !info) name.classList.add("ls-missing");
+            if (catalog && !info) name.classList.add("lrm-missing");
             name.addEventListener("click", () => this.picker.open((c) => {
                 item.name = c.tag;
                 this.change();
             }));
 
-            const weights = el("span", "ls-weights");
+            const weights = el("span", "lrm-weights");
             if (this.split) {
                 weights.append(this.weightControl(item, "te", "TE"), this.weightControl(item, "unet", "UNet"));
             } else {
                 weights.append(this.weightControl(item, "w", ""));
             }
 
-            const actions = el("span", "ls-actions");
-            const bb = iconButton("blocks", "Block weights", "ls-blocks-btn");
+            const actions = el("span", "lrm-actions");
+            const bb = iconButton("blocks", "Block weights", "lrm-blocks-btn");
             const preset = presetFor(item.lbw);
             const hasLbw = !!item.lbw && !isNeutral(item.lbw);
             bb.title = hasLbw ? `Block weights: ${preset || (item.lbw.length > 20 ? "custom" : item.lbw.join(", "))}` : "Block weights (off)";
@@ -1039,13 +1039,13 @@
                 else this.openBlocks.add(item.name);
                 (blockInfo ? Promise.resolve() : loadBlockInfo()).then(() => this.render());
             });
-            bb.classList.toggle("ls-active", hasLbw);
-            bb.classList.toggle("ls-open", this.openBlocks.has(item.name));
+            bb.classList.toggle("lrm-active", hasLbw);
+            bb.classList.toggle("lrm-open", this.openBlocks.has(item.name));
             actions.append(bb);
             const triggers = info ? info.triggers : [];
             if (triggers.length) {
-                const tb = iconButton("tag", "Trigger words", "ls-trigger-btn");
-                tb.classList.toggle("ls-active", this.openTriggers.has(item.name));
+                const tb = iconButton("tag", "Trigger words", "lrm-trigger-btn");
+                tb.classList.toggle("lrm-active", this.openTriggers.has(item.name));
                 tb.addEventListener("click", () => {
                     if (this.openTriggers.has(item.name)) this.openTriggers.delete(item.name);
                     else this.openTriggers.add(item.name);
@@ -1053,22 +1053,22 @@
                 });
                 actions.append(tb);
             }
-            const rm = iconButton("remove", "Remove", "ls-remove");
+            const rm = iconButton("remove", "Remove", "lrm-remove");
             rm.addEventListener("click", () => {
                 this.items.splice(idx, 1);
                 this.change();
             });
             actions.append(rm);
 
-            const main = el("div", "ls-row-main");
+            const main = el("div", "lrm-row-main");
             main.append(grip, toggle, thumb, name, weights, actions);
             row.append(main);
 
             if (triggers.length && this.openTriggers.has(item.name)) {
-                const chips = el("div", "ls-chips");
+                const chips = el("div", "lrm-chips");
                 const inPrompt = this.promptText().toLowerCase();
                 for (const w of triggers) {
-                    const chip = el("button", "ls-chip" + (inPrompt.includes(w.toLowerCase()) ? " ls-chip-used" : ""));
+                    const chip = el("button", "lrm-chip" + (inPrompt.includes(w.toLowerCase()) ? " lrm-chip-used" : ""));
                     chip.type = "button";
                     chip.textContent = w;
                     chip.title = "Add to the prompt";
@@ -1076,7 +1076,7 @@
                     chips.append(chip);
                 }
                 if (triggers.length > 1) {
-                    const allChip = el("button", "ls-chip ls-chip-all", "Add all");
+                    const allChip = el("button", "lrm-chip lrm-chip-all", "Add all");
                     allChip.type = "button";
                     allChip.addEventListener("click", () => { this.insertWords(triggers); this.render(); });
                     chips.append(allChip);
@@ -1088,7 +1088,7 @@
         }
 
         blockEditor(item, info) {
-            const box = el("div", "ls-blocks");
+            const box = el("div", "lrm-blocks");
             const modelFam = blockInfo.family;
             // Layouts that fit the LoRA: SD 1.x / SDXL for a UNet LoRA, the transformer
             // ones for a DiT LoRA (all when it cannot be told), plus the model's own.
@@ -1106,10 +1106,10 @@
             const names = blockInfo.layouts[fam] || [];
             const vals = item.lbw && familyOf(item.lbw) === fam ? item.lbw.slice() : names.map(() => 1);
 
-            const head = el("div", "ls-blocks-head");
-            const famSel = el("span", "ls-seg");
+            const head = el("div", "lrm-blocks-head");
+            const famSel = el("span", "lrm-seg");
             for (const f of fams) {
-                const b = el("button", "ls-seg-btn" + (f === fam ? " ls-active" : ""), escapeHtml(labelOf(f)));
+                const b = el("button", "lrm-seg-btn" + (f === fam ? " lrm-active" : ""), escapeHtml(labelOf(f)));
                 b.type = "button";
                 b.title = f === modelFam ? "The loaded model's layout" : "Layout for another model family";
                 b.addEventListener("click", () => {
@@ -1120,21 +1120,21 @@
                 });
                 famSel.append(b);
             }
-            const reset = el("button", "ls-btn ls-reset", "Reset");
+            const reset = el("button", "lrm-btn lrm-reset", "Reset");
             reset.type = "button";
             reset.title = "Back to full weight in every block";
             reset.addEventListener("click", () => { item.lbw = null; this.change(); });
-            head.append(el("span", "ls-blocks-title", "Block weights"), famSel, el("span", "ls-spacer"), reset);
+            head.append(el("span", "lrm-blocks-title", "Block weights"), famSel, el("span", "lrm-spacer"), reset);
             box.append(head);
             const hint = blocksHint(info, fam);
-            if (hint) box.append(el("div", "ls-note", hint));
+            if (hint) box.append(el("div", "lrm-note", hint));
 
-            const presets = el("div", "ls-chips ls-presets");
+            const presets = el("div", "lrm-chips lrm-presets");
             const current = presetFor(item.lbw);
             for (const p of blockInfo.presets) {
                 if (!p.values[fam]) continue;
                 const on = current === p.name || (!item.lbw && p.name === "All");
-                const chip = el("button", "ls-chip" + (on ? " ls-chip-on" : ""), escapeHtml(p.name));
+                const chip = el("button", "lrm-chip" + (on ? " lrm-chip-on" : ""), escapeHtml(p.name));
                 chip.type = "button";
                 chip.title = p.about;
                 chip.addEventListener("click", () => {
@@ -1155,10 +1155,10 @@
                 this.change();
             };
             const cellOf = (n, i, label) => {
-                const cell = el("label", "ls-cell" + (Math.abs(vals[i] - 1) > 1e-9 ? " ls-cell-changed" : ""));
-                cell.append(el("span", "ls-cell-name", escapeHtml(label)));
+                const cell = el("label", "lrm-cell" + (Math.abs(vals[i] - 1) > 1e-9 ? " lrm-cell-changed" : ""));
+                cell.append(el("span", "lrm-cell-name", escapeHtml(label)));
                 cell.title = n === "BASE" ? "BASE: the text encoder" : n;
-                const input = el("input", "ls-cell-num");
+                const input = el("input", "lrm-cell-num");
                 input.type = "number";
                 input.step = "0.1";
                 input.value = String(vals[i]);
@@ -1175,20 +1175,20 @@
                 groups[groups.length - 1].idx.push(i);
             });
             const dit = names.length > 30 || groups.some((g) => !["BASE", "IN", "M", "OUT"].includes(g.prefix));
-            const grid = el("div", "ls-groups");
+            const grid = el("div", "lrm-groups");
             if (!dit) {
-                const flat = el("div", "ls-grid");
+                const flat = el("div", "lrm-grid");
                 names.forEach((n, i) => flat.append(cellOf(n, i, n === "M00" ? "MID" : n === "BASE" ? "TE" : n)));
                 grid.append(flat);
             } else {
                 for (const g of groups) {
-                    const sec = el("div", "ls-group");
-                    const head = el("div", "ls-group-head");
+                    const sec = el("div", "lrm-group");
+                    const head = el("div", "lrm-group-head");
                     const label = g.prefix === "BASE" ? "Text encoder"
                         : `${(blockInfo.groups || {})[g.prefix] || g.prefix} · ${names[g.idx[0]]}–${names[g.idx[g.idx.length - 1]]}`;
-                    head.append(el("span", "ls-group-title", escapeHtml(label)));
+                    head.append(el("span", "lrm-group-title", escapeHtml(label)));
                     if (g.idx.length > 1) {
-                        const all = el("input", "ls-cell-num ls-group-all");
+                        const all = el("input", "lrm-cell-num lrm-group-all");
                         all.type = "number";
                         all.step = "0.1";
                         all.placeholder = "all";
@@ -1196,10 +1196,10 @@
                         const same = g.idx.every((i) => Math.abs(vals[i] - vals[g.idx[0]]) < 1e-9);
                         if (same) all.value = String(vals[g.idx[0]]);
                         all.addEventListener("change", () => set(g.idx, parseFloat(all.value)));
-                        head.append(el("span", "ls-spacer"), el("span", "ls-wlabel", "all"), all);
+                        head.append(el("span", "lrm-spacer"), el("span", "lrm-wlabel", "all"), all);
                     }
                     sec.append(head);
-                    const cells = el("div", "ls-grid ls-grid-dense");
+                    const cells = el("div", "lrm-grid lrm-grid-dense");
                     for (const i of g.idx) {
                         const n = names[i];
                         cells.append(cellOf(n, i, n === "BASE" ? "TE" : n.slice(g.prefix.length)));
@@ -1261,15 +1261,15 @@
         constructor(stack) {
             this.stack = stack;
             this.tab = stack.tab;
-            this.node = el("div", "ls-float");
+            this.node = el("div", "lrm-float");
             this.node.hidden = true;
-            const head = el("div", "ls-float-head");
-            this.title = el("span", "ls-float-title", `LoRA Mixer · ${this.tab}`);
-            this.power = el("label", "ls-switch ls-power");
+            const head = el("div", "lrm-float-head");
+            this.title = el("span", "lrm-float-title", `LoRA Mixer · ${this.tab}`);
+            this.power = el("label", "lrm-switch lrm-power");
             this.powerBox = el("input");
             this.powerBox.type = "checkbox";
             this.powerBox.title = "LoRA Mixer on / off (same as the accordion checkbox)";
-            this.power.append(this.powerBox, el("span", "ls-slider"));
+            this.power.append(this.powerBox, el("span", "lrm-slider"));
             this.powerBox.addEventListener("change", () => {
                 const real = enabledToggle(this.tab);
                 if (real && real.checked !== this.powerBox.checked) real.click();
@@ -1279,15 +1279,15 @@
                 const t = floatToggle(this.tab);
                 if (t && t.checked) t.click();
             });
-            head.append(this.power, this.title, el("span", "ls-spacer"), dock);
-            this.body = el("div", "ls-float-body");
+            head.append(this.power, this.title, el("span", "lrm-spacer"), dock);
+            this.body = el("div", "lrm-float-body");
             this.node.append(head, this.body);
             // Inside the Gradio container, so theme variables and fonts apply.
             (app().querySelector(".gradio-container") || document.body).append(this.node);
             this.restore();
             this.drag(head);
             new ResizeObserver(() => {
-                this.node.style.setProperty("--ls-float-h", this.node.clientHeight + "px");
+                this.node.style.setProperty("--lrm-float-h", this.node.clientHeight + "px");
                 this.remember();
             }).observe(this.node);
         }
@@ -1339,12 +1339,12 @@
             const mount = $(`#lora_mixer_mount_${this.tab} .lora-mixer-mount`);
             const want = floating ? this.body : mount;
             if (want && this.stack.root.parentNode !== want) want.append(this.stack.root);
-            if (mount) mount.classList.toggle("ls-mount-away", floating);
+            if (mount) mount.classList.toggle("lrm-mount-away", floating);
             this.node.hidden = !(floating && currentTab() === this.tab);
             const real = enabledToggle(this.tab);
             if (real) {
                 this.powerBox.checked = real.checked;
-                this.node.classList.toggle("ls-float-disabled", !real.checked);
+                this.node.classList.toggle("lrm-float-disabled", !real.checked);
             }
         }
     }
