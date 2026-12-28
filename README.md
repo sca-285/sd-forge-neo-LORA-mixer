@@ -12,8 +12,9 @@ therefore carries exactly what a typed tag would give: the tags in the prompt,
 `Lora hashes` in PNG info, and so Civitai and other sites recognise the LoRAs.
 Generating never edits your prompt box.
 
-![asset1](https://iili.io/n5y8eJj.png)
-![asset2](https://iili.io/n5y8k5x.png)
+<img src="docs/block-weights.webp" width="640" alt="The LoRA list, with the block weights of one LoRA open">
+
+<img src="docs/add-lora.webp" width="640" alt="Add LoRA: search, favourites, recent and folders">
 
 ## Install
 
@@ -167,6 +168,8 @@ transformers. The text encoder keeps its value. The values land in the cells,
 so they can be edited afterwards.
 
 ## Merge & export
+
+<img src="docs/merge-export.webp" width="640" alt="The Merge & export panel">
 
 The merge button in the list's toolbar saves the LoRAs that are on as **one
 LoRA file**, with the list's weights baked in: each LoRA's weight, its TE / UNet
