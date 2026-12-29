@@ -286,7 +286,7 @@
             const k1 = (starts[gi + 1] || idx.length) - 1;
             const n = names[idx[k0]];
             const g = groupOf(n);
-            const span = el("span", "", escapeHtml(g === "M" ? "MID" : k0 === k1 ? n : `${n}–${names[idx[k1]]}`));
+            const span = el("span", "", escapeHtml(g === "M" ? "MID" : k0 === k1 ? n : `${n}–${names[idx[k1]].replace(/^\D+/, "")}`));
             span.style.left = (((x(k0) + x(k1)) / 2) / W * 100).toFixed(2) + "%";
             labels.append(span);
         });
@@ -1381,7 +1381,7 @@
             }
             const curveSel = el("select", "lrm-select lrm-curve");
             curveSel.title = "SuperMerger's preset weights, drawn over this layout's blocks by depth. The text encoder keeps its value.";
-            curveSel.append(Object.assign(el("option"), { value: "", textContent: "Preset weights…" }));
+            curveSel.append(Object.assign(el("option"), { value: "", textContent: "Preset Weights…" }));
             const option = (i) => Object.assign(el("option"), { value: String(i), textContent: CURVES[i][0] });
             if (names.every((n) => /^(BASE|IN\d+|M00|OUT\d+)$/.test(n))) {
                 CURVES.forEach((_c, i) => curveSel.append(option(i)));
@@ -1408,14 +1408,14 @@
                 this.change();
             });
             presets.append(curveSel);
-            const saveBtn = el("button", "lrm-chip lrm-chip-save", "+ Save as preset");
+            const saveBtn = el("button", "lrm-chip lrm-chip-save", "+ Save Preset");
             saveBtn.type = "button";
             saveBtn.title = "Save these block weights as a preset of your own, for this layout. It is kept in user_presets.json and works in the prompt too (lbw=Name).";
             const saveRow = el("span", "lrm-preset-save");
             saveRow.hidden = true;
             const saveName = el("input", "lrm-text lrm-preset-name");
             saveName.type = "text";
-            saveName.placeholder = "Preset name";
+            saveName.placeholder = "Preset Name";
             saveName.maxLength = 60;
             const saveOk = el("button", "lrm-btn lrm-reset", "Save");
             saveOk.type = "button";

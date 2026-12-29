@@ -101,19 +101,19 @@ The editor opens on the loaded model's layout and offers presets:
 | Preset | What it keeps |
 |---|---|
 | All | everything (the same as no block weights) |
-| No text encoder | the image model only; prompt words keep their usual meaning |
-| Composition (in + mid) | input and middle blocks: layout, pose, shapes |
-| Detail & style (out) | output blocks: texture, colour, rendering |
-| Style only (OUT01) | SDXL: the block where the B-LoRA paper found style |
-| Content only (OUT00) | SDXL: the block where B-LoRA found the subject's content |
-| Style + content | SDXL: OUT00 and OUT01 |
-| Without style (no OUT01) | SDXL: everything but the style block |
-| Without content (no OUT00) | SDXL: everything but the content block |
-| Composition + content | SDXL: input, middle and OUT00 (layout, pose, subject; not the LoRA's style) |
-| Composition + style | SDXL: input, middle and OUT01 (layout and look; not its subject) |
-| Without fine detail (no OUT02-OUT05) | SDXL: drops the last output blocks |
-| Fine detail only (OUT02-OUT05) | SDXL: only the last output blocks (texture, small detail) |
-| Composition / Detail & style, no text encoder | The same as Composition / Detail & style with TE at 0 |
+| No Text Encoder (−TE) | the image model only; prompt words keep their usual meaning |
+| Composition (IN + MID) | input and middle blocks: layout, pose, shapes |
+| Detail & Style (OUT) | output blocks: texture, colour, rendering |
+| Style Only (OUT01) | SDXL: the block where the B-LoRA paper found style |
+| Content Only (OUT00) | SDXL: the block where B-LoRA found the subject's content |
+| Content + Style (OUT00 + OUT01) | SDXL: OUT00 and OUT01 |
+| Without Style (−OUT01) | SDXL: everything but the style block |
+| Without Content (−OUT00) | SDXL: everything but the content block |
+| Composition + Content (IN + MID + OUT00) | SDXL: input, middle and OUT00 (layout, pose, subject; not the LoRA's style) |
+| Composition + Style (IN + MID + OUT01) | SDXL: input, middle and OUT01 (layout and look; not its subject) |
+| Without Fine Detail (−OUT02–05) | SDXL: drops the last output blocks |
+| Fine Detail Only (OUT02–05) | SDXL: only the last output blocks (texture, small detail) |
+| Composition / Detail & Style, No Text Encoder | The same as Composition / Detail & Style with TE at 0 |
 
 The last three come from research on LoRAs trained for that split
 ([B-LoRA](https://b-lora.github.io/B-LoRA/), Frenkel et al., 2024); with an
@@ -132,9 +132,9 @@ names them by the part of the model they sit in:
 | Z-Image / Lumina 2 | TE, CR00–… / NR00–… (context / noise refiner), L00–… |
 
 The editor groups them, with an **all** box per group, and offers presets: No
-text encoder, Early / Middle / Late third, Skip late blocks, and for Flux /
-Chroma Double or Single blocks only. For Flux / Chroma there are also Content
-only (S00-S09), Style only (S12-S37), Without style and Without content, from
+Text Encoder, Early / Middle / Late Blocks (by thirds), Skip Late Blocks, and for
+Flux / Chroma Double Blocks Only and Single Blocks Only. For Flux / Chroma there are also Content
+Only (S00–09), Style Only (S12–37), Without Content and Without Style, from
 [SplitFlux](https://github.com/yangyt46/SplitFlux) (CVPR 2026), which found the
 subject's content in the early single blocks and style in the later ones; like
 B-LoRA's SDXL blocks they are strongest with LoRAs trained for them. The rest
@@ -163,7 +163,7 @@ file), a Nunchaku model, or a model whose blocks were not recognised.
 In the prompt an SD 1.x / SDXL block-weighted LoRA is written as
 `<lora:name:0.8:lbw=1,0,0,0,0,0,0,1,0,0,0,0>`. Block weights are applied inside
 the WebUI's own LoRA loader, so this also works when typed by hand, and a
-preset name works there too (`lbw=No text encoder`).
+preset name works there too (`lbw=No Text Encoder (−TE)`; names are matched without regard to case, and `-` works for `−` and `–`).
 
 ### Curve and your own presets
 
@@ -172,7 +172,7 @@ its cell). Drag a point to set it, or drag across the points to draw a curve;
 steps of 0.05, hold Shift for 0.01. Hovering a preset draws it dashed over the
 curve before you pick it.
 
-**+ Save as preset** keeps the current block weights under a name of your own,
+**+ Save Preset** keeps the current block weights under a name of your own,
 for the layout shown (one name can hold an SDXL and a Flux version, say). Your
 presets show as dashed chips with a × to delete them, and work in the prompt
 like the built-in ones (`lbw=My preset`). They are kept in `user_presets.json`
@@ -180,7 +180,7 @@ in the extension folder, which updates leave alone.
 
 ### Preset weights (curves)
 
-Next to the presets, **Preset weights…** offers SuperMerger's curve presets
+Next to the presets, **Preset Weights…** offers SuperMerger's curve presets
 (GRAD_V, GRAD_A, FLAT_25, WRAP08-16, MID12_50, OUT07, OUT12, RING…, SMOOTHSTEP
 and its multiples, COSINE, CUBIC_HERMITE and their reverses). They are drawn
 over the layout: exactly on SD 1.x, and SDXL's IN00-IN08 / OUT00-OUT08 spread

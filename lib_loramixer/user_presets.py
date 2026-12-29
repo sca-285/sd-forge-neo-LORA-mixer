@@ -59,7 +59,8 @@ def save(name, family, values, builtin_names, layouts):
         raise PresetError("Give the preset a name.")
     if any(c in name for c in "<>:,*="):
         raise PresetError("A preset name cannot hold < > : , * or =, which the prompt syntax uses.")
-    if name.lower() in {n.lower() for n in builtin_names}:
+    from .blocks import _key
+    if _key(name) in {_key(n) for n in builtin_names}:
         raise PresetError(f"\"{name}\" is a built-in preset. Choose another name.")
     names = layouts.get(family)
     if not names:

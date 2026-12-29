@@ -65,42 +65,42 @@ _OUT = {"sdxl": {f"OUT{i:02d}" for i in range(6)}, "sd1": {f"OUT{i:02d}" for i i
 PRESETS = [
     ("All", "Every block at full weight (the same as no block weights).",
      {f: [1.0] * len(LAYOUTS[f]) for f in LAYOUTS}),
-    ("No text encoder", "The LoRA changes the image model only; your prompt words keep their usual meaning.",
+    ("No Text Encoder (−TE)", "The LoRA changes the image model only; your prompt words keep their usual meaning.",
      {f: _all_but(f, {"BASE"}) for f in LAYOUTS}),
-    ("Composition (in + mid)", "Input and middle blocks: layout, pose and shapes; leaves the LoRA's rendering style out.",
+    ("Composition (IN + MID)", "Input and middle blocks: layout, pose and shapes; leaves the LoRA's rendering style out.",
      {f: _vec(f, {"BASE", "M00"} | _IN[f]) for f in LAYOUTS}),
-    ("Detail & style (out)", "Output blocks: textures, colour and rendering; keeps your own composition.",
+    ("Detail & Style (OUT)", "Output blocks: textures, colour and rendering; keeps your own composition.",
      {f: _vec(f, {"BASE"} | _OUT[f]) for f in LAYOUTS}),
-    ("Style only (OUT01)", "SDXL block where B-LoRA found style to live. Strongest with LoRAs trained for it; "
+    ("Composition, No Text Encoder (IN + MID)", "Input and middle blocks only, the text encoder left alone.",
+     {f: _vec(f, {"M00"} | _IN[f]) for f in LAYOUTS}),
+    ("Detail & Style, No Text Encoder (OUT)", "Output blocks only, the text encoder left alone.",
+     {f: _vec(f, _OUT[f]) for f in LAYOUTS}),
+    ("Content Only (OUT00)", "SDXL block where B-LoRA found the subject's content to live; the counterpart of "
+     "Style Only.",
+     {"sdxl": _vec("sdxl", {"OUT00"})}),
+    ("Style Only (OUT01)", "SDXL block where B-LoRA found style to live. Strongest with LoRAs trained for it; "
      "an approximation with ordinary LoRAs.",
      {"sdxl": _vec("sdxl", {"OUT01"})}),
-    ("Content only (OUT00)", "SDXL block where B-LoRA found the subject's content to live; the counterpart of "
-     "Style only.",
-     {"sdxl": _vec("sdxl", {"OUT00"})}),
-    ("Style + content", "OUT00 and OUT01 only: the subject and its look, without the rest of the LoRA.",
+    ("Content + Style (OUT00 + OUT01)", "OUT00 and OUT01 only: the subject and its look, without the rest of the LoRA.",
      {"sdxl": _vec("sdxl", {"OUT00", "OUT01"})}),
-    ("Without style (no OUT01)", "Everything but the B-LoRA style block: the LoRA's subject and shapes "
-     "without its look, for pairing with another LoRA's style.",
-     {"sdxl": _all_but("sdxl", {"OUT01"})}),
-    ("Without content (no OUT00)", "Everything but the B-LoRA content block: the LoRA's look and layout "
-     "without its subject.",
-     {"sdxl": _all_but("sdxl", {"OUT00"})}),
-    ("Composition + content", "Input and middle blocks with OUT00: layout, pose and the subject, "
+    ("Composition + Content (IN + MID + OUT00)", "Input and middle blocks with OUT00: layout, pose and the subject, "
      "without the LoRA's rendering style.",
      {"sdxl": _vec("sdxl", {"BASE", "M00", "OUT00"} | _IN["sdxl"])}),
-    ("Composition + style", "Input and middle blocks with OUT01: layout and the LoRA's look, "
+    ("Composition + Style (IN + MID + OUT01)", "Input and middle blocks with OUT01: layout and the LoRA's look, "
      "without its subject.",
      {"sdxl": _vec("sdxl", {"BASE", "M00", "OUT01"} | _IN["sdxl"])}),
-    ("Without fine detail (no OUT02-OUT05)", "Drops the last output blocks (fine texture, noise, small "
-     "detail); keeps composition, content and style.",
-     {"sdxl": _all_but("sdxl", {"OUT02", "OUT03", "OUT04", "OUT05"})}),
-    ("Fine detail only (OUT02-OUT05)", "Only the last output blocks: texture and small detail, "
+    ("Without Content (−OUT00)", "Everything but the B-LoRA content block: the LoRA's look and layout "
+     "without its subject.",
+     {"sdxl": _all_but("sdxl", {"OUT00"})}),
+    ("Without Style (−OUT01)", "Everything but the B-LoRA style block: the LoRA's subject and shapes "
+     "without its look, for pairing with another LoRA's style.",
+     {"sdxl": _all_but("sdxl", {"OUT01"})}),
+    ("Fine Detail Only (OUT02–05)", "Only the last output blocks: texture and small detail, "
      "with your own composition, subject and style.",
      {"sdxl": _vec("sdxl", {"OUT02", "OUT03", "OUT04", "OUT05"})}),
-    ("Composition, no text encoder", "Input and middle blocks only, the text encoder left alone.",
-     {f: _vec(f, {"M00"} | _IN[f]) for f in LAYOUTS}),
-    ("Detail & style, no text encoder", "Output blocks only, the text encoder left alone.",
-     {f: _vec(f, _OUT[f]) for f in LAYOUTS}),
+    ("Without Fine Detail (−OUT02–05)", "Drops the last output blocks (fine texture, noise, small "
+     "detail); keeps composition, content and style.",
+     {"sdxl": _all_but("sdxl", {"OUT02", "OUT03", "OUT04", "OUT05"})}),
 ]
 # ------------------------------------------------- transformer (DiT) layouts
 
@@ -186,22 +186,22 @@ def _dit_presets(family, names):
     early, middle, late = _thirds(names)
     out = [
         ("All", "Every block at full weight (the same as no block weights).", [1.0] * len(names)),
-        ("No text encoder", "The LoRA changes the image model only; your prompt words keep their usual meaning.",
+        ("No Text Encoder (−TE)", "The LoRA changes the image model only; your prompt words keep their usual meaning.",
          [0.0] + [1.0] * (len(names) - 1)),
-        ("Early blocks (first third)", "Experimental. The first third of the transformer, where layout and "
+        ("Early Blocks (First Third)", "Experimental. The first third of the transformer, where layout and "
          "shapes tend to form.", only(set(early))),
-        ("Middle blocks (middle third)", "Experimental. The middle third of the transformer.", only(set(middle))),
-        ("Late blocks (last third)", "Experimental. The last third of the transformer, where detail, texture "
+        ("Middle Blocks (Middle Third)", "Experimental. The middle third of the transformer.", only(set(middle))),
+        ("Late Blocks (Last Third)", "Experimental. The last third of the transformer, where detail, texture "
          "and rendering tend to be decided.", only(set(late))),
-        ("Skip late blocks", "Experimental. Everything but the last third: the LoRA's subject and layout "
+        ("Skip Late Blocks (−Last Third)", "Experimental. Everything but the last third: the LoRA's subject and layout "
          "with less of its rendering.", only(set(early) | set(middle))),
     ]
     prefixes = {prefix_of(n) for n in names}
     if {"D", "S"} <= prefixes:
         out += [
-            ("Double blocks only", "Experimental. Flux / Chroma double-stream blocks, where text and image "
+            ("Double Blocks Only (D)", "Experimental. Flux / Chroma double-stream blocks, where text and image "
              "are still separate streams.", only({n for n in names if n.startswith("D")})),
-            ("Single blocks only", "Experimental. Flux / Chroma single-stream blocks, the later part of the "
+            ("Single Blocks Only (S)", "Experimental. Flux / Chroma single-stream blocks, the later part of the "
              "model.", only({n for n in names if n.startswith("S")})),
         ]
         singles = [n for n in names if n.startswith("S")]
@@ -211,18 +211,56 @@ def _dit_presets(family, names):
             content = set(singles[:10])
             style = set(singles[12:])
             out += [
-                ("Content only (S00-S09)", "Flux / Chroma: the early single blocks, where SplitFlux found the "
+                ("Content Only (S00–09)", "Flux / Chroma: the early single blocks, where SplitFlux found the "
                  "subject's content. Strongest with LoRAs trained for it; an approximation with ordinary LoRAs.",
                  only(content)),
-                ("Style only (S12-S37)", "Flux / Chroma: the later single blocks, where SplitFlux found style. "
+                ("Style Only (S12–37)", "Flux / Chroma: the later single blocks, where SplitFlux found style. "
                  "Strongest with LoRAs trained for it; an approximation with ordinary LoRAs.", only(style)),
-                ("Without style (no S12-S37)", "Flux / Chroma: everything but SplitFlux's style blocks: the "
-                 "LoRA's subject without its look.", [0.0 if n in style else 1.0 for n in names]),
-                ("Without content (no S00-S09)", "Flux / Chroma: everything but SplitFlux's content blocks: the "
+                ("Without Content (−S00–09)", "Flux / Chroma: everything but SplitFlux's content blocks: the "
                  "LoRA's look without its subject.", [0.0 if n in content else 1.0 for n in names]),
+                ("Without Style (−S12–37)", "Flux / Chroma: everything but SplitFlux's style blocks: the "
+                 "LoRA's subject without its look.", [0.0 if n in style else 1.0 for n in names]),
             ]
     return out
 
+
+
+# Names before 2026-12-29 (lowercase, other suffixes), still accepted in the prompt.
+OLD_NAMES = {
+    "No text encoder": "No Text Encoder (−TE)",
+    "Composition (in + mid)": "Composition (IN + MID)",
+    "Detail & style (out)": "Detail & Style (OUT)",
+    "Style only (OUT01)": "Style Only (OUT01)",
+    "Content only (OUT00)": "Content Only (OUT00)",
+    "Style + content": "Content + Style (OUT00 + OUT01)",
+    "Without style (no OUT01)": "Without Style (−OUT01)",
+    "Without content (no OUT00)": "Without Content (−OUT00)",
+    "Composition + content": "Composition + Content (IN + MID + OUT00)",
+    "Composition + style": "Composition + Style (IN + MID + OUT01)",
+    "Without fine detail (no OUT02-OUT05)": "Without Fine Detail (−OUT02–05)",
+    "Fine detail only (OUT02-OUT05)": "Fine Detail Only (OUT02–05)",
+    "Composition, no text encoder": "Composition, No Text Encoder (IN + MID)",
+    "Detail & style, no text encoder": "Detail & Style, No Text Encoder (OUT)",
+    "Early blocks (first third)": "Early Blocks (First Third)",
+    "Middle blocks (middle third)": "Middle Blocks (Middle Third)",
+    "Late blocks (last third)": "Late Blocks (Last Third)",
+    "Skip late blocks": "Skip Late Blocks (−Last Third)",
+    "Double blocks only": "Double Blocks Only (D)",
+    "Single blocks only": "Single Blocks Only (S)",
+    "Content only (S00-S09)": "Content Only (S00–09)",
+    "Style only (S12-S37)": "Style Only (S12–37)",
+    "Without style (no S12-S37)": "Without Style (−S12–37)",
+    "Without content (no S00-S09)": "Without Content (−S00–09)",
+}
+
+
+def _key(name):
+    """Name matching: case, spacing and the dash / minus variants do not matter."""
+    s = str(name).strip().lower().replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", "-")
+    return " ".join(s.split())
+
+
+_OLD = {_key(k): v for k, v in OLD_NAMES.items()}
 
 def presets():
     """[(name, about, {family: values})] for SD 1.x, SDXL and the registered transformer models."""
@@ -235,9 +273,9 @@ def presets():
                 order.append(name)
             merged[name][2][fam] = values
     from . import user_presets      # the user's own, after the built-in ones
-    builtin = {n.lower() for n in merged}
+    builtin = {_key(n) for n in merged} | set(_OLD)
     for p in user_presets.load():
-        if p["name"].lower() in builtin:
+        if _key(p["name"]) in builtin:
             continue                 # a built-in name: the built-in wins
         if p["name"] not in merged:
             merged[p["name"]] = (p["name"], "Your preset.", {})
@@ -247,7 +285,7 @@ def presets():
 
 
 def builtin_names():
-    names = {p[0] for p in PRESETS}
+    names = {p[0] for p in PRESETS} | set(OLD_NAMES)
     for fam, info in _DYNAMIC.items():
         names.update(p[0] for p in _dit_presets(fam, info["names"]))
     return names
@@ -259,8 +297,10 @@ def user_preset_names():
 
 
 def preset_by_name(name):
+    key = _key(name)
+    key = _key(_OLD.get(key, key))
     for p in presets():
-        if p[0].lower() == str(name).strip().lower():
+        if _key(p[0]) == key:
             return p
     return None
 
