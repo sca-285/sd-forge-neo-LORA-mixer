@@ -237,6 +237,27 @@ In every mode the rank, alpha, precision, name and merge recipe describe the
 new file, and hashes of the old files are dropped so the WebUI computes the new
 file's own.
 
+## Metadata
+
+The tag button in the list's toolbar opens a **metadata editor** for any LoRA in
+the list:
+
+- **File**: rename the file; its preview, `.json` card and `.civitai.info` are
+  renamed with it, and the list follows the new name.
+- **In the file**: the safetensors header, with fields for name
+  (`ss_output_name`), title, author, trigger words, tags, base model, license and
+  description, and below them **every key** of the file to edit, rename, delete or
+  add (training settings, `ss_tag_frequency`, the merge recipe…).
+- **WebUI card**: the `.json` beside the file that the WebUI's card editor uses:
+  activation text, preferred weight, negative text, SD version, description,
+  notes.
+
+Changing the header rewrites the file (the weights are copied as they are), so
+the file gets a new hash and a lookup by hash (Civitai) no longer finds it. Tick
+**Keep a backup** to keep the original as `.bak`. The card and the file name do
+not touch the file itself. On Windows a LoRA the WebUI still holds open cannot be
+rewritten; the editor says so.
+
 ## On and off mechanism
 
 The accordion's checkbox decides where your LoRAs live.
@@ -272,6 +293,7 @@ lib_loramixer/catalog.py   the LoRA list, read through the WebUI's own LoRA page
 lib_loramixer/merge.py     merging / resizing LoRA files (no WebUI imports)
 lib_loramixer/export.py    Merge & export: mixer rows to merge inputs, saving
 lib_loramixer/user_presets.py  block-weight presets you save (user_presets.json)
+lib_loramixer/meta_edit.py     the metadata editor: header, WebUI card, renaming
 javascript/lora_mixer.js   the list, picker, block editor and floating window
 style.css
 ```

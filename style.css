@@ -465,3 +465,15 @@
 .lrm-preset-save { display: inline-flex; align-items: center; gap: 6px; }
 .lrm-preset-save[hidden] { display: none; }
 .lrm-root .lrm-text.lrm-preset-name { min-width: 160px; height: 28px; }
+
+/* ---- metadata editor */
+.lrm-meta .lrm-meta-field { flex: 1 1 280px; }
+.lrm-meta .lrm-meta-field .lrm-text { flex: 1; min-width: 0; }
+.lrm-root .lrm-text.lrm-meta-long { height: auto; min-height: 56px; padding: 6px 8px; resize: vertical; font-family: inherit; }
+.lrm-meta .lrm-meta-field:has(.lrm-meta-long) { flex-basis: 100%; }
+.lrm-meta-table { display: flex; flex-direction: column; gap: 4px; width: 100%; max-height: 420px; overflow-y: auto; }
+.lrm-meta-row { display: flex; gap: 6px; align-items: flex-start; }
+.lrm-root .lrm-text.lrm-meta-key { flex: 0 0 240px; min-width: 0; font-family: var(--font-mono, monospace) !important; font-size: 12px !important; }
+.lrm-root .lrm-text.lrm-meta-val { flex: 1; min-width: 0; height: auto; min-height: 30px; padding: 5px 8px; resize: vertical;
+    font-family: var(--font-mono, monospace); font-size: 12px; line-height: 1.4; }
+.lrm-root .lrm-meta-pick { height: 30px; max-width: 320px; }

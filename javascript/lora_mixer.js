@@ -24,6 +24,7 @@
         all: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg>',
         merge: '<svg viewBox="0 0 24 24"><path d="M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 1 6 6"/><path d="M18 3v6a6 6 0 0 1-6 6"/><path d="M12 15v6"/></svg>',
         close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+        tag: '<svg viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
     };
 
     let catalog = null;          // [{name, tag, folder, preview, weight, triggers, sd, hash}]
@@ -769,6 +770,246 @@
         ["dare", "DARE", "Each LoRA drops changes at random (keeping density) and is rescaled before the sum. Optional sign vote as in TIES."],
     ];
 
+    // ------------------------------------------------------- metadata editor
+
+    // Header metadata keys shown as fields (kohya's ss_* and the modelspec ones).
+    const META_FIELDS = [
+        ["ss_output_name", "Name", "The LoRA's own name (ss_output_name). With the WebUI's \"Alias from file\" setting it is the name used in the prompt."],
+        ["modelspec.title", "Title", "modelspec.title"],
+        ["modelspec.author", "Author", "modelspec.author"],
+        ["modelspec.trigger_phrase", "Trigger words", "modelspec.trigger_phrase"],
+        ["modelspec.tags", "Tags", "modelspec.tags, comma separated"],
+        ["ss_base_model_version", "Base model", "ss_base_model_version, e.g. sdxl_base_v1-0, sd_v1, flux1"],
+        ["modelspec.license", "License", "modelspec.license"],
+        ["modelspec.description", "Description", "modelspec.description", true],
+    ];
+    const CARD_FIELDS = [
+        ["activation text", "Activation text", "Words the WebUI adds with the LoRA; the mixer offers them as trigger words."],
+        ["preferred weight", "Preferred weight", "The weight the LoRA gets when added (0: the WebUI's default)."],
+        ["negative text", "Negative text", "Words for the negative prompt."],
+        ["sd version", "SD version", "SD1, SD2, SDXL or Unknown: which models the WebUI shows it for."],
+        ["description", "Description", "Shown on the LoRA's card.", true],
+        ["notes", "Notes", "Your notes.", true],
+    ];
+
+    class MetaPanel {
+        constructor(stack) {
+            this.stack = stack;
+            this.node = el("div", "lrm-export lrm-meta");
+            this.node.hidden = true;
+            this.data = null;
+            this.build();
+        }
+
+        toggle() {
+            this.node.hidden = !this.node.hidden;
+            this.stack.metaBtn.classList.toggle("lrm-active", !this.node.hidden);
+            if (!this.node.hidden) {
+                this.fillChoices();
+                this.load(this.pick.value);
+            }
+        }
+
+        fillChoices() {
+            const keep = this.pick.value;
+            this.pick.innerHTML = "";
+            for (const i of this.stack.items) {
+                const o = el("option");
+                o.value = i.name;
+                o.textContent = i.name + (i.on ? "" : "  (off)");
+                this.pick.append(o);
+            }
+            const first = this.stack.items.find((i) => i.on) || this.stack.items[0];
+            if ([...this.pick.options].some((o) => o.value === keep)) this.pick.value = keep;
+            else if (first) this.pick.value = first.name;
+        }
+
+        field(label, input, hint) {
+            const f = el("label", "lrm-field lrm-meta-field");
+            f.append(el("span", "lrm-field-label", label), input);
+            if (hint) f.title = hint;
+            return f;
+        }
+
+        input(long) {
+            const i = el(long ? "textarea" : "input", "lrm-text" + (long ? " lrm-meta-long" : ""));
+            if (!long) i.type = "text";
+            return i;
+        }
+
+        build() {
+            const head = el("div", "lrm-blocks-head");
+            head.append(el("span", "lrm-blocks-title", "Metadata"), el("span", "lrm-spacer"));
+            const close = iconButton("close", "Close");
+            close.addEventListener("click", () => this.toggle());
+            head.append(close);
+
+            this.pick = el("select", "lrm-select lrm-meta-pick");
+            this.pick.addEventListener("change", () => this.load(this.pick.value));
+            this.fileName = this.input();
+            this.fileName.title = "The file name, without .safetensors. Renaming also renames its preview, .json and .civitai.info.";
+            this.fileInfo = el("span", "lrm-note");
+            const fileGroup = this.group("File", this.field("LoRA", this.pick, "A LoRA of the list"),
+                this.field("File name", this.fileName), this.fileInfo);
+
+            this.metaInputs = {};
+            const metaFields = META_FIELDS.map(([key, label, hint, long]) => {
+                const i = this.input(long);
+                i.addEventListener("input", () => this.setMeta(key, i.value));
+                this.metaInputs[key] = i;
+                return this.field(label, i, hint);
+            });
+            const metaGroup = this.group("In the file", ...metaFields);
+
+            this.cardInputs = {};
+            const cardFields = CARD_FIELDS.map(([key, label, hint, long]) => {
+                let i = this.input(long);
+                if (key === "sd version") {
+                    i = el("select", "lrm-select");
+                    for (const v of ["", "SD1", "SD2", "SDXL", "Unknown"]) {
+                        i.append(Object.assign(el("option"), { value: v, textContent: v || "(not set)" }));
+                    }
+                }
+                this.cardInputs[key] = i;
+                return this.field(label, i, hint);
+            });
+            const cardGroup = this.group("WebUI card (.json beside the file)", ...cardFields);
+
+            this.table = el("div", "lrm-meta-table");
+            const addKey = el("button", "lrm-chip", "+ Add Key");
+            addKey.type = "button";
+            addKey.addEventListener("click", () => {
+                let k = "new_key", n = 1;
+                while (k in this.meta) k = `new_key_${++n}`;
+                this.meta[k] = "";
+                this.renderTable(k);
+            });
+            const rawGroup = this.group("All keys in the file", this.table, addKey);
+
+            this.backup = el("input");
+            this.backup.type = "checkbox";
+            const backupL = el("label", "lrm-check");
+            backupL.append(this.backup, el("span", "", "Keep a backup (.bak) of the file"));
+            this.saveBtn = el("button", "lrm-btn lrm-export-run", ICON.tag + "<span>Save</span>");
+            this.saveBtn.type = "button";
+            this.saveBtn.addEventListener("click", () => this.save());
+            this.status = el("div", "lrm-note lrm-export-status");
+            const foot = el("div", "lrm-export-foot");
+            foot.append(this.saveBtn, backupL, this.status);
+            const warn = el("div", "lrm-note", "Saving changes to the file's own metadata gives the file a new hash, so a lookup by hash (Civitai) no longer finds it. The WebUI card and the file name do not touch the file's contents.");
+            this.node.append(head, fileGroup, metaGroup, cardGroup, rawGroup, warn, foot);
+        }
+
+        group(title, ...children) {
+            const g = el("div", "lrm-group lrm-export-group");
+            g.append(el("div", "lrm-group-title", title));
+            const body = el("div", "lrm-export-fields");
+            body.append(...children);
+            g.append(body);
+            return g;
+        }
+
+        load(name) {
+            if (!name) {
+                this.status.textContent = "Add a LoRA to the list to edit its metadata.";
+                return;
+            }
+            this.status.textContent = "Reading…";
+            fetch("./lora-mixer/meta?name=" + encodeURIComponent(name)).then((r) => r.json()).then((d) => {
+                if (!d.ok) { this.status.textContent = d.error; return; }
+                this.data = d;
+                this.meta = Object.assign({}, d.metadata);
+                this.fileName.value = d.file.replace(/\.safetensors$/i, "");
+                this.fileInfo.textContent = `${(d.size / 1048576).toFixed(1)} MB · ${d.folder}`;
+                for (const [k, i] of Object.entries(this.cardInputs)) {
+                    const v = d.card[k] === 0 ? "" : String(d.card[k] ?? "");
+                    if (i.tagName === "SELECT" && v && ![...i.options].some((o) => o.value === v)) {
+                        i.append(Object.assign(el("option"), { value: v, textContent: v }));
+                    }
+                    i.value = v;
+                }
+                this.syncFields();
+                this.renderTable();
+                this.status.textContent = `${Object.keys(this.meta).length} keys in the file.`;
+            }).catch((e) => { this.status.textContent = "Could not read: " + e; });
+        }
+
+        setMeta(key, value) {
+            if (!this.meta) return;
+            if (value === "") delete this.meta[key];
+            else this.meta[key] = value;
+            const row = this.table.querySelector(`[data-key="${CSS.escape(key)}"]`);
+            if (row && key in this.meta) row.querySelector("textarea").value = value;
+            else this.renderTable();
+        }
+
+        syncFields() {
+            for (const [k, i] of Object.entries(this.metaInputs)) i.value = this.meta[k] ?? "";
+        }
+
+        renderTable(focusKey) {
+            this.table.innerHTML = "";
+            for (const k of Object.keys(this.meta).sort((a, b) => a.localeCompare(b))) {
+                const row = el("div", "lrm-meta-row");
+                row.dataset.key = k;
+                const key = el("input", "lrm-text lrm-meta-key");
+                key.type = "text";
+                key.value = k;
+                key.addEventListener("change", () => {
+                    const nk = key.value.trim();
+                    if (!nk || nk === k) { key.value = k; return; }
+                    if (nk in this.meta) { this.status.textContent = `${nk} already exists.`; key.value = k; return; }
+                    const out = {};
+                    for (const [a, b] of Object.entries(this.meta)) out[a === k ? nk : a] = b;
+                    this.meta = out;
+                    this.syncFields();
+                    this.renderTable();
+                });
+                const val = el("textarea", "lrm-text lrm-meta-val");
+                val.value = this.meta[k];
+                val.rows = Math.min(6, Math.max(1, Math.ceil(String(this.meta[k]).length / 90)));
+                val.addEventListener("input", () => {
+                    this.meta[k] = val.value;
+                    if (this.metaInputs[k]) this.metaInputs[k].value = val.value;
+                });
+                const del = iconButton("close", `Delete ${k}`);
+                del.addEventListener("click", () => {
+                    delete this.meta[k];
+                    this.syncFields();
+                    this.renderTable();
+                });
+                row.append(key, val, del);
+                this.table.append(row);
+                if (k === focusKey) setTimeout(() => key.select(), 0);
+            }
+            if (!Object.keys(this.meta).length) this.table.append(el("div", "lrm-note", "The file has no metadata."));
+        }
+
+        save() {
+            if (!this.data) return;
+            const card = {};
+            for (const [k, i] of Object.entries(this.cardInputs)) card[k] = i.value;
+            const old = this.data.name;
+            const body = { name: old, metadata: this.meta, card, file_name: this.fileName.value.trim(), backup: this.backup.checked };
+            this.saveBtn.disabled = true;
+            this.status.textContent = "Saving…";
+            fetch("./lora-mixer/meta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+                .then((r) => r.json())
+                .then((d) => {
+                    if (!d.ok) { this.status.textContent = "Not saved: " + d.error; return; }
+                    if (d.name !== old) {
+                        for (const i of this.stack.items) if (i.name === old) i.name = d.name;
+                        this.stack.change();
+                    }
+                    this.data = d;
+                    this.status.textContent = "Saved" + (d.name !== old ? `, renamed to ${d.name}` : "") + ".";
+                    loadCatalog(true).then(() => { this.stack.render(); this.fillChoices(); this.pick.value = d.name; });
+                })
+                .catch((e) => { this.status.textContent = "Not saved: " + e; })
+                .finally(() => { this.saveBtn.disabled = false; });
+        }
+    }
+
     class ExportPanel {
         constructor(stack) {
             this.stack = stack;
@@ -1090,11 +1331,14 @@
             this.count = el("span", "lrm-count");
             this.exportBtn = iconButton("merge", "Merge & export: save the LoRAs that are on as one LoRA file, or resize one", "lrm-export-btn");
             this.exportBtn.addEventListener("click", () => this.exporter.toggle());
-            bar.append(this.addBtn, this.count, el("span", "lrm-spacer"), this.exportBtn, this.splitBtn, this.allBtn);
+            this.metaBtn = iconButton("tag", "Metadata: edit a LoRA's name, tags, trigger words and other metadata by hand", "lrm-meta-btn");
+            this.metaBtn.addEventListener("click", () => this.metaPanel.toggle());
+            bar.append(this.addBtn, this.count, el("span", "lrm-spacer"), this.metaBtn, this.exportBtn, this.splitBtn, this.allBtn);
             this.list = el("div", "lrm-list");
             this.picker = new Picker(this);
             this.exporter = new ExportPanel(this);
-            this.root.append(bar, this.picker.node, this.exporter.node, this.list);
+            this.metaPanel = new MetaPanel(this);
+            this.root.append(bar, this.picker.node, this.exporter.node, this.metaPanel.node, this.list);
         }
 
         add(c) {
@@ -1132,6 +1376,7 @@
             this.count.textContent = shown.length ? `${shown.filter((i) => i.on).length} of ${shown.length} on` : "";
             this.splitBtn.classList.toggle("lrm-active", this.split);
             if (this.exporter) this.exporter.refresh();
+            if (this.metaPanel && !this.metaPanel.node.hidden) this.metaPanel.fillChoices();
             this.allBtn.classList.toggle("lrm-active", shown.length > 0 && shown.every((i) => i.on));
             this.list.innerHTML = "";
             if (out) {

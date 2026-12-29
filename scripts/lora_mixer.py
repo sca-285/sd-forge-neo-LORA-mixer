@@ -22,7 +22,7 @@ EXTENSION_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if EXTENSION_ROOT not in sys.path:
     sys.path.insert(0, EXTENSION_ROOT)
 
-from lib_loramixer import blocks, catalog, export, hook, tags, user_presets  # noqa: E402
+from lib_loramixer import blocks, catalog, export, hook, tags, user_presets, meta_edit  # noqa: E402
 
 INFOTEXT_KEY = "LoRA Mixer"           # written with the image: how many tags the mixer added
 
@@ -76,6 +76,24 @@ def on_app_started(_demo, app):
         except user_presets.PresetError as e:
             return {"ok": False, "error": str(e)}
 
+    def meta_get(name: str = ""):
+        """A LoRA's file metadata and WebUI card, for the metadata editor."""
+        try:
+            return {"ok": True, **meta_edit.read(name)}
+        except meta_edit.MetaError as e:
+            return {"ok": False, "error": str(e)}
+
+    def meta_post(body: dict = Body(...)):
+        try:
+            new_name, _path = meta_edit.write(body)
+            return {"ok": True, **meta_edit.read(new_name)}
+        except meta_edit.MetaError as e:
+            return {"ok": False, "error": str(e)}
+        except Exception as e:       # report, never take the WebUI down
+            import traceback
+            traceback.print_exc()
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
     def family():
         return {"family": hook.current_family()}
 
@@ -116,6 +134,8 @@ def on_app_started(_demo, app):
     app.add_api_route("/lora-mixer/blocks", block_info, methods=["GET"])
     app.add_api_route("/lora-mixer/family", family, methods=["GET"])
     app.add_api_route("/lora-mixer/presets", presets_edit, methods=["POST"])
+    app.add_api_route("/lora-mixer/meta", meta_get, methods=["GET"])
+    app.add_api_route("/lora-mixer/meta", meta_post, methods=["POST"])
     hook.install()
     catalog.warm_up()
 
