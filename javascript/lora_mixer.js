@@ -1180,12 +1180,16 @@
                 s._buttons.forEach((b) => b.classList.toggle("lrm-active", b._value === this.prefs[key]));
             }
             this.methodAbout.textContent = (METHODS.find((x) => x[0] === m) || METHODS[0])[2];
-            this.paramGroup.hidden = m === "concat";
-            this.energyField.hidden = m !== "svd";
-            this.densityField.hidden = !(m === "ties" || m === "dare");
-            this.signCheck.hidden = m !== "dare";
-            this.avgCheck.hidden = !(m === "ties" || m === "dare");
-            this.seedField.hidden = m !== "dare";
+            // Only what the method uses. Inline and !important: some themes give
+            // every label display:flex !important, which beat [hidden] (Sign vote
+            // and Average showed under SVD).
+            const tiesDare = m === "ties" || m === "dare";
+            showIf(this.paramGroup, m !== "concat");
+            showIf(this.energyField, m === "svd");
+            showIf(this.densityField, tiesDare);
+            showIf(this.signCheck, m === "dare");
+            showIf(this.avgCheck, tiesDare);
+            showIf(this.seedField, m === "dare");
             if (catalog && this.folderList.childElementCount === 0) {
                 const folders = [...new Set(catalog.map((c) => c.folder).filter(Boolean))].sort();
                 folders.forEach((f) => { const o = el("option"); o.value = f; this.folderList.append(o); });
@@ -1775,6 +1779,12 @@
             box.value = (text ? text + ", " : "") + add.join(", ");
             fire(box);
         }
+    }
+
+    function showIf(node, on) {
+        node.hidden = !on;
+        if (on) node.style.removeProperty("display");
+        else node.style.setProperty("display", "none", "important");
     }
 
     // ----------------------------------------------------------- floating
