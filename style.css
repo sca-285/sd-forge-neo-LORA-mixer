@@ -11,6 +11,13 @@
     font-size: var(--text-sm, 13px);
     opacity: 0.7;
 }
+.lora-mixer-mount.lrm-mount-away[data-away="quick"]::before {
+    content: "Shown under the quick settings. Untick \"Show in Quicksettings\" to bring it back here.";
+}
+.lora-mixer-place-row,
+.lora-mixer-place-row > .form { flex-direction: row !important; flex-wrap: wrap; gap: 4px 16px; }
+.lora-mixer-place-row .gradio-checkbox { flex: 0 0 auto !important; min-width: 0 !important; width: max-content !important; overflow: visible !important; }
+.lora-mixer-place-row label, .lora-mixer-place-row label span { white-space: nowrap; }
 
 .lrm-root {
     --lrm-border: var(--border-color-primary, rgba(128, 128, 128, 0.35));
@@ -29,7 +36,8 @@
 
 /* ---- buttons */
 .lrm-root .lrm-btn,
-.lrm-float .lrm-btn {
+.lrm-float .lrm-btn,
+.lrm-quick .lrm-btn {
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
@@ -45,9 +53,11 @@
     flex: none;
 }
 .lrm-root .lrm-btn:hover,
-.lrm-float .lrm-btn:hover { border-color: var(--lrm-accent, #7aa2ff); }
+.lrm-float .lrm-btn:hover,
+.lrm-quick .lrm-btn:hover { border-color: var(--lrm-accent, #7aa2ff); }
 .lrm-root .lrm-btn svg,
 .lrm-float .lrm-btn svg,
+.lrm-quick .lrm-btn svg,
 .lrm-grip svg {
     width: 18px;
     height: 18px;
@@ -60,9 +70,9 @@
 .lrm-grip svg { fill: currentColor; stroke: none; }
 .lrm-root .lrm-btn.lrm-active { border-color: var(--lrm-accent); color: var(--lrm-accent); }
 .lrm-root .lrm-add { font-weight: 600; }
-.lrm-bar { display: flex; align-items: center; gap: 6px; }
+.lrm-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .lrm-spacer { flex: 1; }
-.lrm-count { font-size: var(--text-sm, 13px); color: var(--lrm-sub); }
+.lrm-count { font-size: var(--text-sm, 13px); color: var(--lrm-sub); white-space: nowrap; }
 
 /* ---- rows */
 .lrm-list { display: flex; flex-direction: column; gap: 4px; }
@@ -137,7 +147,8 @@
 
 /* switch (sizes forced: some themes give every label a minimum width) */
 .lrm-root .lrm-switch,
-.lrm-float .lrm-switch {
+.lrm-float .lrm-switch,
+.lrm-quick .lrm-switch {
     position: relative !important;
     display: inline-block !important;
     width: 34px !important;
@@ -150,7 +161,8 @@
     cursor: pointer;
 }
 .lrm-root .lrm-switch input,
-.lrm-float .lrm-switch input {
+.lrm-float .lrm-switch input,
+.lrm-quick .lrm-switch input {
     position: absolute !important;
     opacity: 0 !important;
     width: 0 !important;
@@ -335,7 +347,30 @@
     cursor: move;
     user-select: none;
 }
-.lrm-float-title { font-weight: 600; }
+.lrm-float-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- under the quick settings (Lobe Theme: in its sidebar) */
+.lrm-quick-host { flex: 1 1 100%; width: 100%; min-width: 0; }
+.lrm-quick {
+    display: flex;
+    flex-direction: column;
+    margin-top: 12px;
+    border: 1px solid var(--border-color-primary, rgba(128, 128, 128, 0.35));
+    border-radius: 10px;
+    background: var(--block-background-fill, transparent);
+    color: var(--body-text-color, inherit);
+    font-size: var(--text-md, 14px);
+}
+.lrm-quick[hidden] { display: none; }
+.lrm-quick-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px 6px 10px;
+    border-bottom: 1px solid var(--border-color-primary, rgba(128, 128, 128, 0.35));
+}
+.lrm-quick-body { padding: 8px; min-width: 0; }
+.lrm-quick.lrm-float-disabled .lrm-quick-body { opacity: 0.55; }
 .lrm-float-body { flex: 1; overflow: auto; padding: 8px; }
 .lrm-float.lrm-float-disabled .lrm-float-body { opacity: 0.55; }
 

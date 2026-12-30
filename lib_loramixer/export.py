@@ -53,7 +53,7 @@ def inputs_from_state(state, bake=True):
         raise ExportError("No LoRA is switched on in the list.")
     out = []
     for r in rows:
-        path = catalog.path_of(r["name"])
+        path = catalog.path_of(r["name"]) or catalog.find_on_disk(r["name"])
         if not path:
             raise ExportError(f"{r['name']}: file not found. Refresh the LoRA list and try again.")
         if not path.lower().endswith(".safetensors"):
