@@ -85,8 +85,8 @@ def on_app_started(_demo, app):
 
     def meta_post(body: dict = Body(...)):
         try:
-            new_name, _path = meta_edit.write(body)
-            return {"ok": True, **meta_edit.read(new_name)}
+            new_name, path = meta_edit.write(body)
+            return {"ok": True, **meta_edit.read(new_name, path)}
         except meta_edit.MetaError as e:
             return {"ok": False, "error": str(e)}
         except Exception as e:       # report, never take the WebUI down
@@ -156,8 +156,13 @@ class Script(scripts.Script):
     def ui(self, is_img2img):
         tab = "img2img" if is_img2img else "txt2img"
         with InputAccordion(False, label="LoRA Mixer", elem_id=f"lora_mixer_{tab}") as enabled:
-            floating = gr.Checkbox(label="Floating window", value=False, elem_id=f"lora_mixer_float_{tab}",
-                                   elem_classes=["lora-mixer-float-toggle"])
+            with gr.Row(elem_classes=["lora-mixer-place-row"]):
+                floating = gr.Checkbox(label="Floating window", value=False, elem_id=f"lora_mixer_float_{tab}",
+                                       elem_classes=["lora-mixer-float-toggle"])
+                # Not returned from ui(): only the browser side reads it, and the
+                # script's argument list stays the same for API callers.
+                gr.Checkbox(label="Show in Quicksettings", value=False, elem_id=f"lora_mixer_quick_{tab}",
+                            elem_classes=["lora-mixer-quick-toggle"])
             gr.HTML(f'<div class="lora-mixer-mount" data-tab="{tab}"></div>', elem_id=f"lora_mixer_mount_{tab}")
             state = gr.Textbox(value='{"split": false, "items": []}', elem_id=f"lora_mixer_state_{tab}",
                                elem_classes=["lora-mixer-state"], show_label=False, lines=1)

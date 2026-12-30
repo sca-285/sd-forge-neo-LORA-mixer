@@ -1785,6 +1785,16 @@
         return $(`#lora_mixer_float_${tab} input[type=checkbox]`);
     }
 
+    function quickToggle(tab) {
+        return $(`#lora_mixer_quick_${tab} input[type=checkbox]`);
+    }
+
+    // Floating window and Quicksettings are two places for one widget: ticking
+    // one unticks the other.
+    function exclusive(on, other) {
+        if (on && on.checked && other && other.checked) other.click();
+    }
+
     // The accordion's own checkbox, which the WebUI's inputAccordion.js adds to
     // its label; until then the hidden Gradio checkbox it mirrors. Never any
     // checkbox inside the accordion: that is the "Floating window" one.
@@ -1806,23 +1816,7 @@
             this.tab = stack.tab;
             this.node = el("div", "lrm-float");
             this.node.hidden = true;
-            const head = el("div", "lrm-float-head");
-            this.title = el("span", "lrm-float-title", `LoRA Mixer · ${this.tab}`);
-            this.power = el("label", "lrm-switch lrm-power");
-            this.powerBox = el("input");
-            this.powerBox.type = "checkbox";
-            this.powerBox.title = "LoRA Mixer on / off (same as the accordion checkbox)";
-            this.power.append(this.powerBox, el("span", "lrm-slider"));
-            this.powerBox.addEventListener("change", () => {
-                const real = enabledToggle(this.tab);
-                if (real && real.checked !== this.powerBox.checked) real.click();
-            });
-            const dock = iconButton("dock", "Back into the panel");
-            dock.addEventListener("click", () => {
-                const t = floatToggle(this.tab);
-                if (t && t.checked) t.click();
-            });
-            head.append(this.power, this.title, el("span", "lrm-spacer"), dock);
+            const head = panelHead(this, "lrm-float-head", floatToggle);
             this.body = el("div", "lrm-float-body");
             this.node.append(head, this.body);
             // Inside the Gradio container, so theme variables and fonts apply.
@@ -1877,18 +1871,84 @@
             });
         }
 
+        // Puts the widget where the two checkboxes say: floating window,
+        // under the quick settings, or the accordion.
         sync() {
             const floating = !!(floatToggle(this.tab) || {}).checked;
+            const quick = !floating && !!(quickToggle(this.tab) || {}).checked;
             const mount = $(`#lora_mixer_mount_${this.tab} .lora-mixer-mount`);
-            const want = floating ? this.body : mount;
+            const dock = this.stack.quick;
+            if (quick) dock.place();
+            const want = floating ? this.body : quick && dock.node.isConnected ? dock.body : mount;
             if (want && this.stack.root.parentNode !== want) want.append(this.stack.root);
-            if (mount) mount.classList.toggle("lrm-mount-away", floating);
-            this.node.hidden = !(floating && currentTab() === this.tab);
+            if (mount) {
+                const away = want !== mount;
+                mount.classList.toggle("lrm-mount-away", away);
+                mount.dataset.away = floating ? "float" : "quick";
+            }
+            const here = currentTab() === this.tab;
+            this.node.hidden = !(floating && here);
+            dock.node.hidden = !(want === dock.body && here);
             const real = enabledToggle(this.tab);
             if (real) {
-                this.powerBox.checked = real.checked;
-                this.node.classList.toggle("lrm-float-disabled", !real.checked);
+                for (const p of [this, dock]) {
+                    p.powerBox.checked = real.checked;
+                    p.node.classList.toggle("lrm-float-disabled", !real.checked);
+                }
             }
+        }
+    }
+
+    // Header shared by the floating window and the Quicksettings panel: power
+    // switch, title, and a button that unticks the given checkbox.
+    function panelHead(owner, cls, toggle) {
+        const head = el("div", cls);
+        owner.title = el("span", "lrm-float-title", `LoRA Mixer · ${owner.tab}`);
+        owner.power = el("label", "lrm-switch lrm-power");
+        owner.powerBox = el("input");
+        owner.powerBox.type = "checkbox";
+        owner.powerBox.title = "LoRA Mixer on / off (same as the accordion checkbox)";
+        owner.power.append(owner.powerBox, el("span", "lrm-slider"));
+        owner.powerBox.addEventListener("change", () => {
+            const real = enabledToggle(owner.tab);
+            if (real && real.checked !== owner.powerBox.checked) real.click();
+        });
+        const dock = iconButton("dock", "Back into the panel");
+        dock.addEventListener("click", () => {
+            const t = toggle(owner.tab);
+            if (t && t.checked) t.click();
+        });
+        head.append(owner.power, owner.title, el("span", "lrm-spacer"), dock);
+        return head;
+    }
+
+    // The panel under the quick settings. It sits right after #quicksettings,
+    // not inside it: Lobe Theme moves #quicksettings into its sidebar, above its
+    // machine status card, so this follows it there and stays above the status;
+    // and Lobe's styling of the quick settings' own fields does not reach it.
+    class QuickDock {
+        constructor(stack) {
+            this.tab = stack.tab;
+            this.node = el("div", "lrm-quick");
+            this.node.hidden = true;
+            this.body = el("div", "lrm-quick-body");
+            this.node.append(panelHead(this, "lrm-quick-head", quickToggle), this.body);
+            this.title.textContent = "LoRA Mixer";      // only the open tab's mixer is shown here
+        }
+
+        place() {
+            const qs = app().querySelector("#quicksettings");
+            if (!qs || !qs.parentNode) return;
+            let host = app().querySelector(".lrm-quick-host");
+            if (!host) host = el("div", "lrm-quick-host");
+            if (qs.nextElementSibling !== host) qs.after(host);
+            if (this.node.parentNode !== host) {
+                host.append(this.node);
+                [...host.children]           // txt2img first, whatever mounted first
+                    .sort((a, b) => TABS.indexOf(a._lrmTab) - TABS.indexOf(b._lrmTab))
+                    .forEach((n) => host.append(n));
+            }
+            this.node._lrmTab = this.tab;
         }
     }
 
@@ -1962,6 +2022,7 @@
                 mount.append(stack.root);
                 stack.readState();
                 stack.render();
+                stack.quick = new QuickDock(stack);
                 stack.float = new FloatWindow(stack);
                 stacks[tab] = stack;
             } else if (mount && !stack.root.isConnected) {
@@ -1973,7 +2034,9 @@
             bindOnce(stack.promptBox(), "_loraMixerBlur", (box) =>
                 box.addEventListener("blur", () => setTimeout(() => stack.absorbFromPrompt(), 50)));
             bindOnce(floatToggle(tab), "_loraMixerFloat", (ft) =>
-                ft.addEventListener("change", () => stack.float.sync()));
+                ft.addEventListener("change", () => { exclusive(ft, quickToggle(tab)); stack.float.sync(); }));
+            bindOnce(quickToggle(tab), "_loraMixerQuick", (qt) =>
+                qt.addEventListener("change", () => { exclusive(qt, floatToggle(tab)); stack.float.sync(); }));
         }
         for (const from of TABS) {
             if (!stacks[from]) continue;

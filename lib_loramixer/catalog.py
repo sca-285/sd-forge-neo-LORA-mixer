@@ -385,6 +385,19 @@ def path_of(name):
     return None
 
 
+def find_on_disk(name):
+    """A LoRA file named `name` (its file name without extension) in the LoRA
+    folders, for when the WebUI's list has not caught up with a new or renamed file."""
+    low = str(name).lower()
+    for root in _root_dirs():
+        for folder, _dirs, files in os.walk(root, followlinks=True):
+            for f in files:
+                stem, ext = os.path.splitext(f)
+                if ext.lower() in (".safetensors", ".pt", ".ckpt") and stem.lower() == low:
+                    return os.path.join(folder, f)
+    return None
+
+
 def invalidate():
     """Make the next list request read the folders again (a new file was saved)."""
     global _cache

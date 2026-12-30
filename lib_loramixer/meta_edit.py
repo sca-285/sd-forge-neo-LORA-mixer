@@ -35,6 +35,8 @@ def _path(name):
         catalog.invalidate()             # renamed or moved outside the WebUI since its last scan
         path = catalog.path_of(name)
     if not path or not os.path.isfile(path):
+        path = catalog.find_on_disk(name)   # the WebUI's list may refresh later (Forge Neo)
+    if not path or not os.path.isfile(path):
         raise MetaError(f"{name}: file not found.")
     if not path.lower().endswith(".safetensors"):
         raise MetaError(f"{name}: only .safetensors files can be edited here.")
@@ -57,8 +59,8 @@ def _card_path(path):
     return os.path.splitext(path)[0] + ".json"
 
 
-def read(name):
-    path = _path(name)
+def read(name, path=None):
+    path = path or _path(name)
     header, _ = _read_header(path)
     meta = header.get("__metadata__") or {}
     card = {}
